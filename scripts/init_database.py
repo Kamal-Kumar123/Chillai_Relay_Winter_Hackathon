@@ -1,0 +1,11 @@
+"""Initialize DynamoDB tables."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent / "backend"))
+
+from app.repositories.dynamodb import create_tables
+
+if __name__ == "__main__":
+    print("Creating DynamoDB tables...")
+    create_tables()
+    print("Done!")

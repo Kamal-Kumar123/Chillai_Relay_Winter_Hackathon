@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+venv/
+.venv/
+
+# Node
+node_modules/
+frontend/node_modules/
+
+# Environment
+.env
+!.env.example
+*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build
+frontend/dist/
+
+# Docker
+dynamodb_data/
+
+# AWS
+.aws-sam/
+samconfig.toml
+
+# Data
+data/rag_index/
+
+# Logs
+*.log
+
+# Model weights (never commit)
+*.bin
+*.gguf
+*.safetensors

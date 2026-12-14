@@ -1,0 +1,19 @@
+[
+  {"organisation_id": "org-centre-1", "category": "blanket", "size": "one_size", "beneficiary_group": "any", "condition": "new", "total_accepted_quantity": 40},
+  {"organisation_id": "org-centre-1", "category": "jacket", "size": "l", "beneficiary_group": "adult", "condition": "new", "total_accepted_quantity": 20},
+  {"organisation_id": "org-centre-1", "category": "jacket", "size": "child_m", "beneficiary_group": "child", "condition": "new", "total_accepted_quantity": 15},
+  {"organisation_id": "org-centre-1", "category": "socks", "size": "one_size", "beneficiary_group": "any", "condition": "new", "total_accepted_quantity": 30},
+  {"organisation_id": "org-centre-1", "category": "sweater", "size": "xl", "beneficiary_group": "elderly", "condition": "good", "total_accepted_quantity": 10},
+  {"organisation_id": "org-centre-2", "category": "blanket", "size": "one_size", "beneficiary_group": "any", "condition": "new", "total_accepted_quantity": 35},
+  {"organisation_id": "org-centre-2", "category": "jacket", "size": "m", "beneficiary_group": "adult", "condition": "new", "total_accepted_quantity": 15},
+  {"organisation_id": "org-centre-2", "category": "winter_shoes", "size": "l", "beneficiary_group": "adult", "condition": "new", "total_accepted_quantity": 20},
+  {"organisation_id": "org-centre-2", "category": "winter_shoes", "size": "child_l", "beneficiary_group": "child", "condition": "new", "total_accepted_quantity": 10},
+  {"organisation_id": "org-centre-2", "category": "gloves", "size": "one_size", "beneficiary_group": "any", "condition": "new", "total_accepted_quantity": 25},
+  {"organisation_id": "org-centre-3", "category": "blanket", "size": "one_size", "beneficiary_group": "any", "condition": "good", "total_accepted_quantity": 25},
+  {"organisation_id": "org-centre-3", "category": "jacket", "size": "xl", "beneficiary_group": "adult", "condition": "new", "total_accepted_quantity": 10},
+  {"organisation_id": "org-centre-3", "category": "sweater", "size": "m", "beneficiary_group": "adult", "condition": "new", "total_accepted_quantity": 20},
+  {"organisation_id": "org-centre-3", "category": "winter_cap", "size": "one_size", "beneficiary_group": "any", "condition": "new", "total_accepted_quantity": 30},
+  {"organisation_id": "org-centre-3", "category": "socks", "size": "one_size", "beneficiary_group": "any", "condition": "new", "total_accepted_quantity": 50},
+  {"organisation_id": "org-centre-1", "category": "winter_shoes", "size": "m", "beneficiary_group": "adult", "condition": "good", "total_accepted_quantity": 10},
+  {"organisation_id": "org-centre-2", "category": "sweater", "size": "l", "beneficiary_group": "adult", "condition": "new", "total_accepted_quantity": 10}
+]

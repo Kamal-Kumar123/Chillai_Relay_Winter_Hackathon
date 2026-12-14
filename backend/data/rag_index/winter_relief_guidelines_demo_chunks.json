@@ -1,0 +1,21 @@
+{
+  "metadata": {
+    "filename": "winter_relief_guidelines_demo.txt",
+    "filepath": "C:\\Users\\kamal\\Desktop\\Chillai_Relay_Winter_Hacks\\data\\knowledge\\winter_relief_guidelines_demo.txt",
+    "file_hash": "286949dd034dddd4c26b3dc3dd8af9adcff5a7ab7152adae0754b954b3a54f63",
+    "total_pages": 1,
+    "total_chunks": 1,
+    "total_words": 248
+  },
+  "chunks": [
+    {
+      "chunk_id": "e3ce71708107d16f",
+      "text": "DEMONSTRATION WINTER RELIEF GUIDELINES (This is a synthetic document for demonstration purposes only. Not attributed to any real authority.) PRIORITY POPULATIONS 1. Elderly individuals (65+) are at highest risk during extreme cold. 2. Children under 12 require appropriately sized winter clothing. 3. Persons with chronic health conditions need extra warmth. 4. Displaced families in temporary shelters need complete winter kits first. WINTER KIT COMPOSITION A standard adult winter kit should include: - One warm blanket (preferably wool or thermal) - One insulated jacket appropriate for the temperature range - One pair of thermal socks - Gloves and winter cap where available A child winter kit should use child-sized jackets and shoes. An elderly kit may substitute a sweater for a jacket when jackets are scarce. DISTRIBUTION GUIDELINES - Prioritize areas with severe weather forecasts - Ensure equitable distribution across shelters - Track all items from donation to delivery - Maintain inventory records for accountability - Do not withhold urgently needed standalone items solely because a complete kit cannot be assembled WEATHER RESPONSE PROTOCOL When severe snowfall is forecast: 1. Accelerate pending deliveries on open and claimed assignments 2. Pre-position supplies at accessible locations 3. Coordinate with volunteer teams for safe routes 4. Delay non-urgent deliveries until conditions improve 5. Trigger coordinator-approved replanning when overall risk is high or severe DOCUMENTATION All distributions should be documented with: - Date and time of delivery - Items delivered (type, quantity, size) - Recipient organization - Delivery volunteer - Confirmation of receipt",
+      "source": "winter_relief_guidelines_demo.txt",
+      "page_number": 1,
+      "word_count": 248,
+      "start_word": 0,
+      "end_word": 248
+    }
+  ]
+}

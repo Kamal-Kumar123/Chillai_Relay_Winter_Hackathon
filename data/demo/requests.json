@@ -1,0 +1,110 @@
+[
+  {
+    "organisation_id": "org-ngo-1",
+    "original_text": "Bhai, yahan 5 bachon ke liye jackets chahiye aur 3 elderly logon ke liye blankets. Kal shaam se pehle pahunch jaye toh better hoga.",
+    "requested_items": [
+      {"category": "jacket", "quantity": 5, "beneficiary_group": "child", "size": null},
+      {"category": "blanket", "quantity": 3, "beneficiary_group": "elderly", "size": null}
+    ],
+    "deadline": null,
+    "beneficiary_group": "any",
+    "status": "confirmed"
+  },
+  {
+    "organisation_id": "org-ngo-2",
+    "original_text": "We need 10 blankets and 10 pairs of socks for adults at our shelter urgently.",
+    "requested_items": [
+      {"category": "blanket", "quantity": 10, "beneficiary_group": "adult", "size": null},
+      {"category": "socks", "quantity": 10, "beneficiary_group": "adult", "size": null}
+    ],
+    "deadline": null,
+    "beneficiary_group": "adult",
+    "status": "confirmed"
+  },
+  {
+    "organisation_id": "org-ngo-3",
+    "original_text": "Hamein 8 children ke liye complete winter kits chahiye - blankets, jackets, socks sab kuch.",
+    "requested_items": [
+      {"category": "blanket", "quantity": 8, "beneficiary_group": "child", "size": null},
+      {"category": "jacket", "quantity": 8, "beneficiary_group": "child", "size": null},
+      {"category": "socks", "quantity": 8, "beneficiary_group": "child", "size": null}
+    ],
+    "deadline": null,
+    "beneficiary_group": "child",
+    "status": "confirmed"
+  },
+  {
+    "organisation_id": "org-ngo-4",
+    "original_text": "5 elderly people need sweaters and blankets before the snowfall hits.",
+    "requested_items": [
+      {"category": "sweater", "quantity": 5, "beneficiary_group": "elderly", "size": null},
+      {"category": "blanket", "quantity": 5, "beneficiary_group": "elderly", "size": null}
+    ],
+    "deadline": null,
+    "beneficiary_group": "elderly",
+    "status": "confirmed"
+  },
+  {
+    "organisation_id": "org-ngo-1",
+    "original_text": "15 pairs of winter shoes needed for adult men working outdoors.",
+    "requested_items": [
+      {"category": "winter_shoes", "quantity": 15, "beneficiary_group": "adult", "size": "l"}
+    ],
+    "deadline": null,
+    "beneficiary_group": "adult",
+    "status": "confirmed"
+  },
+  {
+    "organisation_id": "org-ngo-2",
+    "original_text": "Gloves and caps for 12 people - all ages.",
+    "requested_items": [
+      {"category": "gloves", "quantity": 12, "beneficiary_group": "any", "size": null},
+      {"category": "winter_cap", "quantity": 12, "beneficiary_group": "any", "size": null}
+    ],
+    "deadline": null,
+    "beneficiary_group": "any",
+    "status": "confirmed"
+  },
+  {
+    "organisation_id": "org-ngo-3",
+    "original_text": "Emergency: 20 blankets for a new group of displaced families.",
+    "requested_items": [
+      {"category": "blanket", "quantity": 20, "beneficiary_group": "any", "size": null}
+    ],
+    "deadline": null,
+    "beneficiary_group": "any",
+    "status": "confirmed"
+  },
+  {
+    "organisation_id": "org-ngo-4",
+    "original_text": "3 bachon ke liye jackets aur 3 ke liye shoes chahiye child size mein.",
+    "requested_items": [
+      {"category": "jacket", "quantity": 3, "beneficiary_group": "child", "size": "child_m"},
+      {"category": "winter_shoes", "quantity": 3, "beneficiary_group": "child", "size": "child_l"}
+    ],
+    "deadline": null,
+    "beneficiary_group": "child",
+    "status": "confirmed"
+  },
+  {
+    "organisation_id": "org-ngo-1",
+    "original_text": "7 adult sweaters needed, medium size preferred.",
+    "requested_items": [
+      {"category": "sweater", "quantity": 7, "beneficiary_group": "adult", "size": "m"}
+    ],
+    "deadline": null,
+    "beneficiary_group": "adult",
+    "status": "draft"
+  },
+  {
+    "organisation_id": "org-ngo-2",
+    "original_text": "Yahan 6 elderly logon ke liye warm jackets aur socks chahiye jaldi se jaldi.",
+    "requested_items": [
+      {"category": "jacket", "quantity": 6, "beneficiary_group": "elderly", "size": null},
+      {"category": "socks", "quantity": 6, "beneficiary_group": "elderly", "size": null}
+    ],
+    "deadline": null,
+    "beneficiary_group": "elderly",
+    "status": "confirmed"
+  }
+]

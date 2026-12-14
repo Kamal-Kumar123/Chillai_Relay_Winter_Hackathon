@@ -1,0 +1,92 @@
+[
+  {
+    "organisation_id": "org-centre-1",
+    "name": "Kashmir Relief Collection Centre",
+    "type": "collection_centre",
+    "latitude": 34.0837,
+    "longitude": 74.7973,
+    "location_name": "Srinagar, Kashmir",
+    "verified": true
+  },
+  {
+    "organisation_id": "org-centre-2",
+    "name": "Dal Lake Donation Hub",
+    "type": "collection_centre",
+    "latitude": 34.1162,
+    "longitude": 74.8609,
+    "location_name": "Dal Gate, Srinagar",
+    "verified": true
+  },
+  {
+    "organisation_id": "org-centre-3",
+    "name": "Baramulla Relief Store",
+    "type": "collection_centre",
+    "latitude": 34.1986,
+    "longitude": 74.3639,
+    "location_name": "Baramulla, Kashmir",
+    "verified": true
+  },
+  {
+    "organisation_id": "org-ngo-1",
+    "name": "Chinar Shelter Foundation",
+    "type": "ngo",
+    "latitude": 33.7311,
+    "longitude": 75.1487,
+    "location_name": "Anantnag, Kashmir",
+    "verified": true
+  },
+  {
+    "organisation_id": "org-ngo-2",
+    "name": "Pir Panjal Aid Society",
+    "type": "ngo",
+    "latitude": 34.0484,
+    "longitude": 74.3805,
+    "location_name": "Gulmarg, Kashmir",
+    "verified": true
+  },
+  {
+    "organisation_id": "org-ngo-3",
+    "name": "Lidder Valley Relief Network",
+    "type": "ngo",
+    "latitude": 34.0161,
+    "longitude": 75.3150,
+    "location_name": "Pahalgam, Kashmir",
+    "verified": true
+  },
+  {
+    "organisation_id": "org-ngo-4",
+    "name": "Wular Community Shelter",
+    "type": "ngo",
+    "latitude": 34.3537,
+    "longitude": 74.5878,
+    "location_name": "Sopore, Kashmir",
+    "verified": true
+  },
+  {
+    "organisation_id": "org-vol-1",
+    "name": "Volunteer Team Alpha",
+    "type": "volunteer_group",
+    "latitude": 34.0837,
+    "longitude": 74.7973,
+    "location_name": "Srinagar",
+    "verified": true
+  },
+  {
+    "organisation_id": "org-vol-2",
+    "name": "Volunteer Team Beta",
+    "type": "volunteer_group",
+    "latitude": 34.1986,
+    "longitude": 74.3639,
+    "location_name": "Baramulla",
+    "verified": true
+  },
+  {
+    "organisation_id": "org-coord-1",
+    "name": "Chillai Relay Operations",
+    "type": "coordinator",
+    "latitude": 34.0837,
+    "longitude": 74.7973,
+    "location_name": "Srinagar HQ",
+    "verified": true
+  }
+]

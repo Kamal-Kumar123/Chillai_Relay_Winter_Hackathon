@@ -1,0 +1,40 @@
+{
+  "adult_standard": {
+    "name": "Adult Winter Kit",
+    "items": [
+      {"category": "blanket", "quantity": 1},
+      {"category": "jacket", "quantity": 1},
+      {"category": "socks", "quantity": 1}
+    ],
+    "beneficiary_group": "adult"
+  },
+  "child_standard": {
+    "name": "Child Winter Kit",
+    "items": [
+      {"category": "blanket", "quantity": 1},
+      {"category": "jacket", "quantity": 1},
+      {"category": "socks", "quantity": 1}
+    ],
+    "beneficiary_group": "child"
+  },
+  "elderly_standard": {
+    "name": "Elderly Winter Kit",
+    "items": [
+      {"category": "blanket", "quantity": 1},
+      {"category": "sweater", "quantity": 1},
+      {"category": "socks", "quantity": 1}
+    ],
+    "beneficiary_group": "elderly"
+  },
+  "full_adult": {
+    "name": "Full Adult Winter Kit",
+    "items": [
+      {"category": "blanket", "quantity": 1},
+      {"category": "jacket", "quantity": 1},
+      {"category": "socks", "quantity": 1},
+      {"category": "gloves", "quantity": 1},
+      {"category": "winter_cap", "quantity": 1}
+    ],
+    "beneficiary_group": "adult"
+  }
+}

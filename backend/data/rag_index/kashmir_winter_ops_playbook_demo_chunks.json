@@ -1,0 +1,21 @@
+{
+  "metadata": {
+    "filename": "kashmir_winter_ops_playbook_demo.txt",
+    "filepath": "C:\\Users\\kamal\\Desktop\\Chillai_Relay_Winter_Hacks\\data\\knowledge\\kashmir_winter_ops_playbook_demo.txt",
+    "file_hash": "cceb2a3d3001f60dab7d0834be0c2cb930a4ede3f3c4247d2ade0e6c21a9b8f7",
+    "total_pages": 1,
+    "total_chunks": 1,
+    "total_words": 170
+  },
+  "chunks": [
+    {
+      "chunk_id": "3f90bee8ad75ae4b",
+      "text": "KASHMIR WINTER OPERATIONS PLAYBOOK (DEMONSTRATION) Synthetic operational guidance for Chillai Relay demos only. REGION FOCUS Primary operating area: Kashmir Valley \u2014 Srinagar, Gulmarg, Pahalgam, Anantnag, Baramulla. Chillai Kalan is the harshest ~40-day winter window with sub-zero temperatures and heavy snowfall risk. INVENTORY RULES - Reject damaged donations for allocation. - Blankets are size-free; jackets, shoes, and sweaters must match beneficiary group and size when specified. - Reserved quantity must never exceed accepted stock. - Cancelling an open or claimed assignment must return reserved stock to available. VOLUNTEER DELIVERY LIFECYCLE OPEN \u2192 CLAIMED \u2192 PICKED_UP \u2192 DELIVERED \u2192 RECEIPT_CONFIRMED - Only one volunteer may claim an open assignment (conditional update). - Volunteers may report disruption after claim or pickup; inventory must be released for reallocation. - Coordinators may cancel open or claimed assignments during weather replanning. AI ASSISTANCE - Relief needs may be extracted from Hindi, English, or Hinglish text. - Humans must confirm extracted needs before allocation. - Knowledge search should cite demonstration guideline documents for kit and priority decisions.",
+      "source": "kashmir_winter_ops_playbook_demo.txt",
+      "page_number": 1,
+      "word_count": 170,
+      "start_word": 0,
+      "end_word": 170
+    }
+  ]
+}

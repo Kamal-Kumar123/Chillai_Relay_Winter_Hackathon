@@ -1,0 +1,10 @@
+[
+  {"time": "2026-12-13T00:00:00+05:30", "temperature_2m": -2.0, "apparent_temperature": -7.0, "snowfall": 0.0, "precipitation_probability": 15, "wind_speed_10m": 8.5, "weather_code": 0},
+  {"time": "2026-12-13T03:00:00+05:30", "temperature_2m": -3.5, "apparent_temperature": -8.5, "snowfall": 0.0, "precipitation_probability": 10, "wind_speed_10m": 6.2, "weather_code": 0},
+  {"time": "2026-12-13T06:00:00+05:30", "temperature_2m": -4.2, "apparent_temperature": -9.8, "snowfall": 0.0, "precipitation_probability": 12, "wind_speed_10m": 5.0, "weather_code": 0},
+  {"time": "2026-12-13T09:00:00+05:30", "temperature_2m": -1.0, "apparent_temperature": -5.5, "snowfall": 0.0, "precipitation_probability": 20, "wind_speed_10m": 10.3, "weather_code": 0},
+  {"time": "2026-12-13T12:00:00+05:30", "temperature_2m": 2.5, "apparent_temperature": -1.0, "snowfall": 0.0, "precipitation_probability": 25, "wind_speed_10m": 12.1, "weather_code": 2},
+  {"time": "2026-12-13T15:00:00+05:30", "temperature_2m": 1.8, "apparent_temperature": -2.5, "snowfall": 0.5, "precipitation_probability": 35, "wind_speed_10m": 14.5, "weather_code": 71},
+  {"time": "2026-12-13T18:00:00+05:30", "temperature_2m": -0.5, "apparent_temperature": -5.0, "snowfall": 0.0, "precipitation_probability": 20, "wind_speed_10m": 9.8, "weather_code": 0},
+  {"time": "2026-12-13T21:00:00+05:30", "temperature_2m": -2.8, "apparent_temperature": -7.5, "snowfall": 0.0, "precipitation_probability": 10, "wind_speed_10m": 7.2, "weather_code": 0}
+]
