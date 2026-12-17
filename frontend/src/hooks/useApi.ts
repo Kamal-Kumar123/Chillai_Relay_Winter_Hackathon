@@ -109,7 +109,16 @@ export const useRejectAllocation = () => {
 };
 
 export const useExplainAllocation = () =>
-  useMutation({ mutationFn: (id: string) => api.post(`/allocations/${id}/explain`) });
+  useMutation({
+    mutationFn: (id: string) =>
+      api.post<{
+        summary?: string;
+        priority_reasoning?: string;
+        shortage_explanation?: string;
+        weather_impact?: string;
+        recommendations?: string[];
+      }>(`/allocations/${id}/explain`),
+  });
 
 // Assignments
 export const useAssignments = (status?: string) =>

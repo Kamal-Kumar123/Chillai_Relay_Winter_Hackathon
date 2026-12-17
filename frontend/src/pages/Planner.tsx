@@ -41,7 +41,7 @@ export default function Planner() {
 
   const handleExplain = async (planId: string) => {
     try {
-      const result = await explainMutation.mutateAsync(planId);
+      const result = (await explainMutation.mutateAsync(planId)) as Record<string, unknown>;
       setExplanation({ ...result, plan_id: planId });
     } catch (err: any) {
       alert(err.message);
