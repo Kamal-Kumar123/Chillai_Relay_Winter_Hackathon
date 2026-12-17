@@ -16,6 +16,9 @@ class InventoryCreate(BaseModel):
     beneficiary_group: BeneficiaryGroup = BeneficiaryGroup.ANY
     condition: ItemCondition = ItemCondition.NEW
     total_accepted_quantity: int = Field(ge=1)
+    centre_name: str = Field(default="", max_length=200)
+    location_name: str = Field(default="", max_length=200)
+    donor_name: str = Field(default="", max_length=200)
 
     @field_validator("condition")
     @classmethod
@@ -30,6 +33,9 @@ class InventoryUpdate(BaseModel):
     beneficiary_group: Optional[BeneficiaryGroup] = None
     condition: Optional[ItemCondition] = None
     total_accepted_quantity: Optional[int] = Field(None, ge=0)
+    donor_name: Optional[str] = Field(None, max_length=200)
+    centre_name: Optional[str] = Field(None, max_length=200)
+    location_name: Optional[str] = Field(None, max_length=200)
 
 
 class InventoryWithdraw(BaseModel):
@@ -50,6 +56,9 @@ class InventoryResponse(BaseModel):
     dispatched_quantity: int
     delivered_quantity: int
     withdrawn_quantity: int
+    centre_name: str = ""
+    location_name: str = ""
+    donor_name: str = ""
     version: int
     created_at: str
     updated_at: str
@@ -68,3 +77,4 @@ class InventorySummary(BaseModel):
     total_delivered: int
     by_category: Dict[str, int]
     by_beneficiary_group: Dict[str, int]
+    by_location: Dict[str, int] = Field(default_factory=dict)

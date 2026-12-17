@@ -5,10 +5,11 @@ import re
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app.core.config import settings
-from app.core.errors import ValidationError
+from app.core.errors import NotFoundError, ValidationError
 from app.core.security import CurrentUser, get_current_user, require_role
 from app.rag.citations import search_knowledge
 from app.rag.ingestion import ingest_document
@@ -61,6 +62,20 @@ async def list_documents(user: CurrentUser = Depends(get_current_user)):
             })
     docs.sort(key=lambda d: d["filename"])
     return {"documents": docs, "count": len(docs)}
+
+
+@router.get("/files/{filename}")
+async def get_document_file(
+    filename: str,
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Serve an uploaded knowledge file (for inline PDF page links)."""
+    safe = Path(filename).name
+    path = _knowledge_dir() / safe
+    if not path.is_file():
+        raise NotFoundError(f"Document not found: {safe}")
+    media = "application/pdf" if path.suffix.lower() == ".pdf" else "text/plain"
+    return FileResponse(path, media_type=media, filename=safe)
 
 
 @router.post("/search")

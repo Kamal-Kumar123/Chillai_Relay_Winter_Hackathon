@@ -79,6 +79,13 @@ async def explain_allocation(
     plan_id: str,
     user: CurrentUser = Depends(get_current_user),
 ):
+    from app.services import weather as weather_service
+
     plan = alloc_service.get_plan(plan_id)
-    explanation = await generate_explanation(plan)
-    return explanation
+    weather_risk = "low"
+    try:
+        snap = await weather_service.get_weather("srinagar")
+        weather_risk = (snap.get("risk_indicators") or {}).get("overall_risk") or "low"
+    except Exception:
+        pass
+    return await generate_explanation(plan, weather_risk=weather_risk)

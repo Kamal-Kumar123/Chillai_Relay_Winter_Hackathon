@@ -19,6 +19,7 @@ import Weather from './pages/Weather';
 import Replanning from './pages/Replanning';
 import Knowledge from './pages/Knowledge';
 import Analytics from './pages/Analytics';
+import Kits from './pages/Kits';
 import Notifications from './pages/Notifications';
 import Settings from './pages/Settings';
 
@@ -86,6 +87,7 @@ function AppRoutes() {
             <Route path="/weather" element={<Weather />} />
             <Route path="/replanning" element={<Replanning />} />
             <Route path="/knowledge" element={<Knowledge />} />
+            <Route path="/kits" element={<Kits />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/settings" element={<Settings />} />

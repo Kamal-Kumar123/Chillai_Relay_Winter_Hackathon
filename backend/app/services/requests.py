@@ -7,6 +7,7 @@ from app.core.errors import ValidationError
 from app.core.logging import logger
 from app.repositories import requests as req_repo
 from app.repositories import audit as audit_repo
+from app.repositories import notifications as notif_repo
 
 
 def create_relief_request(data: Dict[str, Any], actor_id: str) -> Dict[str, Any]:
@@ -61,6 +62,21 @@ def confirm_request(request_id: str, actor_id: str) -> Dict[str, Any]:
         raise ValidationError(f"Cannot confirm request in status '{current['status']}'")
 
     result = req_repo.update_request_status(request_id, "confirmed", current["version"])
+
+    dest = current.get("destination") or "unspecified destination"
+    items = current.get("requested_items") or []
+    item_summary = ", ".join(
+        f"{i.get('quantity')}× {i.get('category')}" for i in items[:4]
+    ) or "items"
+    notif_repo.create_notification({
+        "recipient_id": "org-coord-1",
+        "type": "request_confirmed",
+        "message": (
+            f"NGO confirmed request {request_id} for {dest} "
+            f"({item_summary}). Ready for planner."
+        ),
+        "related_entity_id": request_id,
+    })
 
     audit_repo.record_event(
         actor_id=actor_id,

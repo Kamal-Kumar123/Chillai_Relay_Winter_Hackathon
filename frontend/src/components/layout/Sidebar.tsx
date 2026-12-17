@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Package, FileText, Calculator, Truck, User, Cloud, RefreshCw, BookOpen, BarChart3, Bell, Settings, Snowflake, LogOut } from 'lucide-react';
+import { LayoutDashboard, Package, FileText, Calculator, Truck, User, Cloud, RefreshCw, BookOpen, BarChart3, Bell, Settings, Snowflake, LogOut, Layers } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import { navForRole } from '../../lib/roles';
 import { cn } from '../../lib/utils';
@@ -14,6 +14,7 @@ const navItems = [
   { path: '/weather', icon: Cloud, label: 'Weather' },
   { path: '/replanning', icon: RefreshCw, label: 'Replanning' },
   { path: '/knowledge', icon: BookOpen, label: 'Knowledge' },
+  { path: '/kits', icon: Layers, label: 'Kits' },
   { path: '/analytics', icon: BarChart3, label: 'Analytics' },
   { path: '/notifications', icon: Bell, label: 'Notifications' },
   { path: '/settings', icon: Settings, label: 'Settings' },

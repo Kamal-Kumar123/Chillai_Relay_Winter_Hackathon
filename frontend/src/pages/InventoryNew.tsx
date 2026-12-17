@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useCreateInventory } from '../hooks/useApi';
-import { useAuthStore } from '../stores/authStore';
+import { CheckCircle, MapPin, Building2, User, Mail, MessageSquare, Copy } from 'lucide-react';
+import { useCreateInventory, useOrganisations } from '../hooks/useApi';
+import { copyReceiptText, openEmailReceipt, openSmsReceipt } from '../lib/donationReceipt';
+import type { InventoryItem } from '../types';
 
 const CATEGORIES = ['blanket', 'jacket', 'socks', 'winter_shoes', 'sweater', 'gloves', 'winter_cap'];
 const SIZES = ['one_size', 'xs', 's', 'm', 'l', 'xl', 'xxl', 'child_s', 'child_m', 'child_l'];
@@ -10,39 +12,219 @@ const CONDITIONS = ['new', 'good', 'fair'];
 
 export default function InventoryNew() {
   const navigate = useNavigate();
-  const { user } = useAuthStore();
   const createMutation = useCreateInventory();
+  const { data: orgsData } = useOrganisations();
+  const centres = useMemo(
+    () =>
+      (orgsData?.items || []).filter(
+        (o: any) => o.type === 'collection_centre' || String(o.organisation_id || '').includes('centre'),
+      ),
+    [orgsData],
+  );
+
   const [form, setForm] = useState({
+    organisation_id: '',
     category: 'blanket',
     size: 'one_size',
     beneficiary_group: 'any',
     condition: 'new',
+    donor_name: '',
   });
   const [quantityText, setQuantityText] = useState('1');
+  const [receipt, setReceipt] = useState<InventoryItem | null>(null);
+  const [donorEmail, setDonorEmail] = useState('');
+  const [donorPhone, setDonorPhone] = useState('');
+  const [shareMsg, setShareMsg] = useState('');
+
+  const selectedCentre = centres.find((c: any) => c.organisation_id === form.organisation_id);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const qty = parseInt(quantityText, 10);
+    if (!form.organisation_id) {
+      alert('Select a collection centre / location.');
+      return;
+    }
     if (!Number.isFinite(qty) || qty < 1) {
       alert('Quantity must be at least 1');
       return;
     }
     try {
-      await createMutation.mutateAsync({
-        ...form,
+      const created = await createMutation.mutateAsync({
+        organisation_id: form.organisation_id,
+        category: form.category,
+        size: form.size,
+        beneficiary_group: form.beneficiary_group,
+        condition: form.condition,
         total_accepted_quantity: qty,
-        organisation_id: user?.organisation_id || 'org-centre-1',
+        centre_name: selectedCentre?.name || '',
+        location_name: selectedCentre?.location_name || '',
+        donor_name: form.donor_name.trim(),
       });
-      navigate('/inventory');
+      setReceipt(created);
     } catch (err: any) {
       alert(err.message || 'Failed to create inventory');
     }
   };
 
+  if (receipt) {
+    return (
+      <div className="max-w-xl mx-auto space-y-4">
+        <div className="card border border-success/30">
+          <div className="flex items-center gap-2 text-success mb-3">
+            <CheckCircle className="w-5 h-5" />
+            <h1 className="text-xl font-bold">Donation recorded</h1>
+          </div>
+          <p className="text-sm text-gray-400 mb-4">
+            Share this with the donor — they can see exactly where their contribution is held.
+          </p>
+          <div className="space-y-2 text-sm">
+            <p>
+              <span className="text-gray-500">Receipt ID:</span>{' '}
+              <span className="font-mono text-glacier">{receipt.inventory_id}</span>
+            </p>
+            {receipt.donor_name && (
+              <p className="flex items-center gap-2">
+                <User className="w-3.5 h-3.5 text-gray-500" />
+                Donor: <span className="text-white">{receipt.donor_name}</span>
+              </p>
+            )}
+            <p className="flex items-center gap-2">
+              <Building2 className="w-3.5 h-3.5 text-gray-500" />
+              Centre: <span className="text-white">{receipt.centre_name || receipt.organisation_id}</span>
+            </p>
+            <p className="flex items-center gap-2">
+              <MapPin className="w-3.5 h-3.5 text-gray-500" />
+              Location: <span className="text-white">{receipt.location_name || '—'}</span>
+            </p>
+            <p>
+              Items:{' '}
+              <span className="text-white capitalize">
+                {receipt.total_accepted_quantity}× {receipt.category.replace('_', ' ')}
+              </span>{' '}
+              ({receipt.size}, {receipt.condition})
+            </p>
+          </div>
+          <div className="border-t border-gray-700 pt-4 mt-4 space-y-3">
+            <p className="text-sm font-medium text-gray-300">Send receipt to donor</p>
+            <input
+              className="input-field text-sm"
+              type="email"
+              placeholder="Donor email (optional)"
+              value={donorEmail}
+              onChange={(e) => setDonorEmail(e.target.value)}
+              spellCheck={false}
+            />
+            <input
+              className="input-field text-sm"
+              type="tel"
+              placeholder="Donor phone for SMS (optional)"
+              value={donorPhone}
+              onChange={(e) => setDonorPhone(e.target.value)}
+              spellCheck={false}
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn-secondary text-sm"
+                onClick={() => openEmailReceipt(receipt, donorEmail.trim())}
+              >
+                <Mail className="w-3.5 h-3.5 inline mr-1" />
+                Email receipt
+              </button>
+              <button
+                type="button"
+                className="btn-secondary text-sm"
+                onClick={() => openSmsReceipt(receipt, donorPhone.trim())}
+              >
+                <MessageSquare className="w-3.5 h-3.5 inline mr-1" />
+                SMS / WhatsApp text
+              </button>
+              <button
+                type="button"
+                className="btn-secondary text-sm"
+                onClick={async () => {
+                  const ok = await copyReceiptText(receipt);
+                  setShareMsg(ok ? 'Receipt copied — paste into WhatsApp / SMS.' : 'Copy failed');
+                }}
+              >
+                <Copy className="w-3.5 h-3.5 inline mr-1" />
+                Copy text
+              </button>
+            </div>
+            {shareMsg && <p className="text-xs text-teal">{shareMsg}</p>}
+            <p className="text-xs text-gray-500">
+              Email/SMS opens the device mail or messages app with the receipt filled in (no paid SMS gateway needed for demo).
+            </p>
+          </div>
+
+          <div className="flex gap-3 mt-6">
+            <button className="btn-primary" onClick={() => navigate('/inventory')}>
+              View stock by location
+            </button>
+            <button
+              className="btn-secondary"
+              onClick={() => {
+                setReceipt(null);
+                setShareMsg('');
+                setDonorEmail('');
+                setDonorPhone('');
+                setQuantityText('1');
+                setForm((f) => ({ ...f, donor_name: '' }));
+              }}
+            >
+              Add another
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6">Add Donation</h1>
+      <h1 className="text-2xl font-bold mb-2">Add Donation</h1>
+      <p className="text-sm text-gray-400 mb-6">
+        Record stock at a specific collection centre so donors know where items are held.
+      </p>
       <form onSubmit={handleSubmit} className="card space-y-4">
+        <div>
+          <label className="block text-sm text-gray-400 mb-1">Collection centre / location *</label>
+          <select
+            className="input-field"
+            value={form.organisation_id}
+            onChange={(e) => setForm({ ...form, organisation_id: e.target.value })}
+            required
+          >
+            <option value="">Select centre…</option>
+            {centres.map((c: any) => (
+              <option key={c.organisation_id} value={c.organisation_id}>
+                {c.name} — {c.location_name || c.organisation_id}
+              </option>
+            ))}
+          </select>
+          {selectedCentre && (
+            <p className="text-xs text-teal mt-1 flex items-center gap-1">
+              <MapPin className="w-3 h-3" />
+              Stock will be stored at {selectedCentre.location_name || selectedCentre.name}
+            </p>
+          )}
+          {centres.length === 0 && (
+            <p className="text-xs text-warning mt-1">
+              No centres loaded yet — restart backend so default Kashmir centres seed.
+            </p>
+          )}
+        </div>
+        <div>
+          <label className="block text-sm text-gray-400 mb-1">Donor name (optional)</label>
+          <input
+            className="input-field"
+            placeholder="e.g. Rohan Sharma / Anonymous community drive"
+            value={form.donor_name}
+            onChange={(e) => setForm({ ...form, donor_name: e.target.value })}
+            spellCheck={false}
+          />
+        </div>
         <div>
           <label className="block text-sm text-gray-400 mb-1">Category</label>
           <select className="input-field" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
@@ -82,7 +264,7 @@ export default function InventoryNew() {
         </div>
         <div className="flex gap-3 pt-2">
           <button type="submit" className="btn-primary" disabled={createMutation.isPending}>
-            {createMutation.isPending ? 'Creating...' : 'Add Donation'}
+            {createMutation.isPending ? 'Saving…' : 'Add Donation'}
           </button>
           <button type="button" className="btn-secondary" onClick={() => navigate('/inventory')}>Cancel</button>
         </div>

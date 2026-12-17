@@ -16,6 +16,11 @@ async def health():
         status="healthy",
         app_name=settings.APP_NAME,
         environment=settings.APP_ENV,
+        llm_provider=settings.LLM_PROVIDER,
+        llm_model=settings.LLM_MODEL,
+        weather_provider=settings.WEATHER_PROVIDER,
+        allow_cloud_llm=settings.ALLOW_CLOUD_LLM,
+        auth_provider=settings.AUTH_PROVIDER,
     )
 
 

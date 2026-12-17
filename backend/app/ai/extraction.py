@@ -46,11 +46,17 @@ async def extract_relief_needs(text: str) -> Dict[str, Any]:
             if field not in missing:
                 missing.append(field)
         result["missing_fields"] = missing
+        result["extraction_mode"] = "ai"
+        result["provider"] = response.provider or "unknown"
 
         return result
 
     logger.warning(f"AI extraction failed: {response.error}")
-    return _fallback_extraction(text)
+    fallback = _fallback_extraction(text)
+    fallback["extraction_mode"] = "fallback"
+    fallback["provider"] = "keyword"
+    fallback["ai_error"] = response.error
+    return fallback
 
 
 def _fallback_extraction(text: str) -> Dict[str, Any]:

@@ -97,6 +97,29 @@ class ApiClient {
     return this.request<T>(path, { ...options, method: 'PATCH', body: body ? JSON.stringify(body) : undefined });
   }
 
+  /** Binary download (knowledge PDFs, etc.). */
+  async getBlob(path: string, options?: ApiOptions): Promise<Blob> {
+    const { userId, ...fetchOptions } = options || {};
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      ...fetchOptions,
+      method: 'GET',
+      headers: this.authHeaders(userId, false),
+    });
+    if (response.status === 401) {
+      this.handleUnauthorized();
+    }
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: { message: response.statusText } }));
+      throw new ApiError(
+        error?.error?.code || 'UNKNOWN',
+        error?.error?.message || response.statusText,
+        response.status,
+        error?.error?.correlation_id
+      );
+    }
+    return response.blob();
+  }
+
   /** Multipart upload — do not set Content-Type (browser sets boundary). */
   async upload<T>(path: string, formData: FormData, options?: ApiOptions): Promise<T> {
     const { userId, ...fetchOptions } = options || {};

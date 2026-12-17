@@ -57,8 +57,8 @@ class Settings(BaseSettings):
     OPTIMISER: str = "cp_sat"
     OPTIMISER_TIMEOUT_SECONDS: int = 5
 
-    # Weather
-    WEATHER_PROVIDER: str = "fixture"
+    # Weather — open_meteo for live Open-Meteo; fixture for offline/demo/tests
+    WEATHER_PROVIDER: str = "open_meteo"
     WEATHER_BASE_URL: str = "https://api.open-meteo.com/v1/forecast"
     WEATHER_CACHE_MINUTES: int = 30
 

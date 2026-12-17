@@ -31,6 +31,9 @@ export interface InventoryItem {
   dispatched_quantity: number;
   delivered_quantity: number;
   withdrawn_quantity: number;
+  centre_name?: string;
+  location_name?: string;
+  donor_name?: string;
   version: number;
   created_at: string;
   updated_at: string;
@@ -45,6 +48,8 @@ export interface ReliefRequest {
   allocated_quantities: Record<string, any>;
   fulfilled_quantities: Record<string, any>;
   deadline?: string;
+  destination?: string;
+  notes?: string;
   beneficiary_group: string;
   priority_factors: Record<string, any>;
   priority_score: number;
@@ -176,4 +181,7 @@ export interface ExtractionResult {
   notes?: string;
   status: string;
   original_text: string;
+  extraction_mode?: 'ai' | 'fallback' | string;
+  provider?: string;
+  ai_error?: string;
 }

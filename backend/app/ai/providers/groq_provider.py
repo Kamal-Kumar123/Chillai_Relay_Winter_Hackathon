@@ -48,14 +48,22 @@ class GroqProvider(BaseLLMProvider):
                 messages.append({"role": "system", "content": system})
             messages.append({"role": "user", "content": prompt})
 
+            # gpt-oss burns tokens on hidden reasoning — leave room for JSON content
+            max_tokens = kwargs.get("max_tokens", self.max_tokens)
+            if "gpt-oss" in self.model:
+                max_tokens = max(max_tokens, 4096)
+
             payload: Dict[str, Any] = {
                 "model": self.model,
                 "messages": messages,
                 "temperature": kwargs.get("temperature", self.temperature),
-                "max_tokens": kwargs.get("max_tokens", self.max_tokens),
+                "max_tokens": max_tokens,
             }
             if kwargs.get("json_mode"):
                 payload["response_format"] = {"type": "json_object"}
+            if "gpt-oss" in self.model:
+                payload["reasoning_effort"] = "low"
+                payload["include_reasoning"] = False
 
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 resp = await client.post(
@@ -67,7 +75,14 @@ class GroqProvider(BaseLLMProvider):
                 data = resp.json()
 
             choice = (data.get("choices") or [{}])[0]
-            text = (choice.get("message") or {}).get("content") or ""
+            message = choice.get("message") or {}
+            text = (message.get("content") or "").strip()
+            if not text:
+                finish = choice.get("finish_reason")
+                raise RuntimeError(
+                    f"Empty Groq content (finish_reason={finish}). "
+                    "Reasoning model likely exhausted max_tokens."
+                )
             usage = data.get("usage") or {}
             latency = (time.time() - start) * 1000
             return LLMResponse(

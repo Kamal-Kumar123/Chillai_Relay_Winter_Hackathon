@@ -6,7 +6,14 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 
 from app.core.security import CurrentUser, get_current_user, require_role
-from app.schemas.assignments import AssignmentListResponse, AssignmentResponse, DisruptionReport
+from app.schemas.assignments import (
+    AssignVolunteerRequest,
+    AssignmentListResponse,
+    AssignmentResponse,
+    DisruptionReport,
+    VolunteerListResponse,
+    VolunteerOption,
+)
 from app.services import volunteers as vol_service
 from app.repositories import assignments as asgn_repo
 
@@ -28,6 +35,17 @@ async def list_assignments(
     )
 
 
+@router.get("/available-volunteers", response_model=VolunteerListResponse)
+async def list_available_volunteers(
+    user: CurrentUser = Depends(require_role("coordinator")),
+):
+    items = vol_service.list_available_volunteers()
+    return VolunteerListResponse(
+        items=[VolunteerOption(**v) for v in items],
+        count=len(items),
+    )
+
+
 @router.get("/{assignment_id}", response_model=AssignmentResponse)
 async def get_assignment(
     assignment_id: str,
@@ -35,6 +53,18 @@ async def get_assignment(
 ):
     assignment = asgn_repo.get_assignment(assignment_id)
     return AssignmentResponse(**assignment)
+
+
+@router.post("/{assignment_id}/assign", response_model=AssignmentResponse)
+async def assign_volunteer(
+    assignment_id: str,
+    body: AssignVolunteerRequest,
+    user: CurrentUser = Depends(require_role("coordinator")),
+):
+    result = vol_service.assign_volunteer(
+        assignment_id, body.volunteer_id, user.user_id
+    )
+    return AssignmentResponse(**result)
 
 
 @router.post("/{assignment_id}/claim", response_model=AssignmentResponse)
@@ -69,7 +99,12 @@ async def confirm_delivery(
     assignment_id: str,
     user: CurrentUser = Depends(require_role("ngo", "coordinator")),
 ):
-    result = vol_service.confirm_receipt(assignment_id, user.user_id)
+    result = vol_service.confirm_receipt(
+        assignment_id,
+        user.user_id,
+        role=user.role,
+        organisation_id=user.organisation_id,
+    )
     return AssignmentResponse(**result)
 
 
@@ -78,7 +113,11 @@ async def cancel_assignment(
     assignment_id: str,
     user: CurrentUser = Depends(require_role("coordinator", "volunteer")),
 ):
-    result = vol_service.cancel_assignment(assignment_id, user.user_id)
+    result = vol_service.cancel_assignment(
+        assignment_id,
+        user.user_id,
+        role=user.role,
+    )
     return AssignmentResponse(**result)
 
 

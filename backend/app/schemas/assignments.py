@@ -34,3 +34,18 @@ class AssignmentListResponse(BaseModel):
 class DisruptionReport(BaseModel):
     reason: str = Field(min_length=1, max_length=1000)
     location: Optional[str] = None
+
+
+class AssignVolunteerRequest(BaseModel):
+    volunteer_id: str = Field(min_length=1)
+
+
+class VolunteerOption(BaseModel):
+    user_id: str
+    display_name: str
+    email: Optional[str] = None
+
+
+class VolunteerListResponse(BaseModel):
+    items: List[VolunteerOption]
+    count: int

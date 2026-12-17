@@ -42,7 +42,7 @@ async def search_knowledge(query: str, top_k: int = 5) -> Dict[str, Any]:
             prompt=prompt,
             system=RAG_SYSTEM_PROMPT,
             temperature=0.2,
-            max_tokens=1024,
+            max_tokens=2048,
         )
 
         if response.success:

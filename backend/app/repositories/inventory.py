@@ -55,6 +55,9 @@ def create_inventory(data: Dict[str, Any]) -> Dict[str, Any]:
         "dispatched_quantity": 0,
         "delivered_quantity": 0,
         "withdrawn_quantity": 0,
+        "centre_name": (data.get("centre_name") or "").strip(),
+        "location_name": (data.get("location_name") or "").strip(),
+        "donor_name": (data.get("donor_name") or "").strip(),
         "version": 1,
         "created_at": now,
         "updated_at": now,
@@ -74,6 +77,7 @@ def get_inventory(inventory_id: str) -> Dict[str, Any]:
 def list_inventory(
     organisation_id: Optional[str] = None,
     category: Optional[str] = None,
+    location_name: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     if organisation_id:
         resp = _table().query(
@@ -87,6 +91,13 @@ def list_inventory(
     items = [_deserialize(i) for i in resp.get("Items", [])]
     if category:
         items = [i for i in items if i["category"] == category]
+    if location_name:
+        loc = location_name.strip().lower()
+        items = [
+            i for i in items
+            if loc in (i.get("location_name") or "").lower()
+            or loc in (i.get("centre_name") or "").lower()
+        ]
     return items
 
 

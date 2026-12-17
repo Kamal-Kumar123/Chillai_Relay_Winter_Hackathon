@@ -32,6 +32,13 @@ def generate_allocation(
     if not available:
         raise ValidationError("No available inventory for allocation.")
 
+    # Reject any other pending plans so Reject → Generate stays clean
+    for old in plans_repo.list_plans(status="pending_approval"):
+        try:
+            plans_repo.update_plan(old["plan_id"], {"status": "rejected"}, old["version"])
+        except Exception as e:
+            logger.warning(f"Could not auto-reject pending plan {old.get('plan_id')}: {e}")
+
     input_snapshot = {
         "request_ids": [r["request_id"] for r in requests],
         "inventory_count": len(available),

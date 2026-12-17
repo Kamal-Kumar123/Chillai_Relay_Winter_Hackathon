@@ -43,6 +43,9 @@ class ExtractionResponse(BaseModel):
     notes: Optional[str] = None
     status: str = "PENDING_CONFIRMATION"
     original_text: str = ""
+    extraction_mode: str = "ai"  # ai | fallback
+    provider: Optional[str] = None
+    ai_error: Optional[str] = None
 
 
 class ReliefRequestCreate(BaseModel):
@@ -51,6 +54,9 @@ class ReliefRequestCreate(BaseModel):
     requested_items: List[RequestedItem] = []
     requested_kits: List[RequestedKit] = []
     deadline: Optional[str] = None
+    destination: Optional[str] = None
+    notes: Optional[str] = None
+    status: str = "pending_confirmation"
     beneficiary_group: BeneficiaryGroup = BeneficiaryGroup.ANY
     priority_factors: Optional[Dict[str, Any]] = None
 
@@ -59,6 +65,8 @@ class ReliefRequestUpdate(BaseModel):
     requested_items: Optional[List[RequestedItem]] = None
     requested_kits: Optional[List[RequestedKit]] = None
     deadline: Optional[str] = None
+    destination: Optional[str] = None
+    notes: Optional[str] = None
     beneficiary_group: Optional[BeneficiaryGroup] = None
     priority_factors: Optional[Dict[str, Any]] = None
 
@@ -72,6 +80,8 @@ class ReliefRequestResponse(BaseModel):
     allocated_quantities: Dict[str, Any] = {}
     fulfilled_quantities: Dict[str, Any] = {}
     deadline: Optional[str] = None
+    destination: Optional[str] = None
+    notes: Optional[str] = None
     beneficiary_group: str = "any"
     priority_factors: Dict[str, Any] = {}
     priority_score: float = 0.0

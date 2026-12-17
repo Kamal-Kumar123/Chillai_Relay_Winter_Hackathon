@@ -37,6 +37,8 @@ async def lifespan(app: FastAPI):
     try:
         create_tables()
         logger.info("DynamoDB tables ready")
+        from app.services.org_seed import ensure_default_organisations
+        ensure_default_organisations()
     except Exception as e:
         logger.error(f"DynamoDB init error: {e}")
 

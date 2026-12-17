@@ -38,7 +38,13 @@ async def create_request(
     data["requested_items"] = [item.model_dump() if hasattr(item, 'model_dump') else item for item in data.get("requested_items", [])]
     data["requested_kits"] = [kit.model_dump() if hasattr(kit, 'model_dump') else kit for kit in data.get("requested_kits", [])]
     request = req_service.create_relief_request(data, user.user_id)
-    return ReliefRequestResponse(**request)
+    return ReliefRequestResponse(
+        **{
+            **request,
+            "destination": request.get("destination"),
+            "notes": request.get("notes"),
+        }
+    )
 
 
 @router.get("", response_model=ReliefRequestListResponse)

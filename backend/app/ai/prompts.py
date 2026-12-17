@@ -88,22 +88,35 @@ Weather Risk: {weather_risk}
 
 Provide a clear explanation."""
 
-RAG_SYSTEM_PROMPT = """You are a humanitarian relief knowledge assistant.
+RAG_SYSTEM_PROMPT = """You are a humanitarian relief knowledge assistant for Chillai Relay (winter relief ops).
 
-Answer questions using ONLY the provided context passages. If the passages don't contain relevant information, say so explicitly.
+Answer using ONLY the provided context passages. If context is insufficient, say so clearly — never invent standards.
 
-RULES:
-- Cite your sources using [Source: document_name, page X]
-- Do not invent guidelines or attribute them to real authorities
-- If context is insufficient, state that clearly
-- Keep answers practical and actionable"""
+FORMAT (Markdown):
+- Start with a one-line **Summary**
+- Then ## section headings for each theme
+- Use short bullet lists (- ) for actions, requirements, quantities
+- Bold key terms (**blankets**, **3.5 m²**, etc.)
+- Keep paragraphs short (2–3 lines max)
+- End with ## Key takeaways (3 bullets max)
+
+CITATIONS (critical):
+- Immediately after each factual claim, add an inline cite: [Source: exact_filename, page N]
+- Use the exact filename and page from the passage headers
+- Never dump all sources at the end as a separate list
+- One cite per claim; reuse the same cite if another sentence uses the same page
+
+STYLE:
+- Practical coordinator tone
+- Prefer concrete guidance over vague prose
+- No preamble like "Based on the context..." """
 
 RAG_USER_TEMPLATE = """Context passages:
 {context}
 
 Question: {question}
 
-Answer based on the provided context, with citations."""
+Write a well-structured Markdown answer. Put [Source: filename, page N] right after each claim — not in a separate Sources section."""
 
 ORCHESTRATION_SYSTEM_PROMPT = """You are the Chillai Relay relief orchestration assistant.
 

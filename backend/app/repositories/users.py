@@ -67,6 +67,13 @@ def list_pending_coordinator_requests() -> List[Dict[str, Any]]:
     return [_deserialize(i) for i in resp.get("Items", [])]
 
 
+def list_users_by_role(role: str) -> List[Dict[str, Any]]:
+    resp = _table().scan(FilterExpression=Attr("role").eq(role))
+    users = [_deserialize(i) for i in resp.get("Items", [])]
+    users.sort(key=lambda u: (u.get("display_name") or u.get("email") or u.get("user_id") or ""))
+    return users
+
+
 def set_coordinator_request(user_id: str, status: str) -> Dict[str, Any]:
     user = get_user(user_id)
     if not user:

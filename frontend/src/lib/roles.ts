@@ -10,12 +10,13 @@ export const ROLE_NAV: Record<string, string[]> = {
     '/weather',
     '/replanning',
     '/knowledge',
+    '/kits',
     '/analytics',
     '/notifications',
     '/settings',
   ],
-  ngo: ['/dashboard', '/requests', '/assignments', '/knowledge', '/notifications', '/settings'],
-  collection_centre: ['/dashboard', '/inventory', '/notifications', '/settings'],
+  ngo: ['/dashboard', '/requests', '/assignments', '/knowledge', '/kits', '/notifications', '/settings'],
+  collection_centre: ['/dashboard', '/inventory', '/kits', '/notifications', '/settings'],
   volunteer: ['/dashboard', '/volunteer', '/notifications', '/settings'],
 };
 

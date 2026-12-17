@@ -106,6 +106,11 @@ class HealthResponse(BaseModel):
     app_name: str
     environment: str
     version: str = "0.1.0"
+    llm_provider: Optional[str] = None
+    llm_model: Optional[str] = None
+    weather_provider: Optional[str] = None
+    allow_cloud_llm: Optional[bool] = None
+    auth_provider: Optional[str] = None
 
 
 class DependencyHealth(BaseModel):

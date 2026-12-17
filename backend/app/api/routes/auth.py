@@ -70,6 +70,10 @@ def _resolve_login_role(
     return requested_role
 
 
+class UpdateProfileRequest(BaseModel):
+    display_name: Optional[str] = None
+
+
 @router.get("/me", response_model=UserResponse)
 async def get_me(user: CurrentUser = Depends(get_current_user)):
     stored = users_repo.get_user(user.user_id)
@@ -77,11 +81,45 @@ async def get_me(user: CurrentUser = Depends(get_current_user)):
         user_id=user.user_id,
         role=user.role,
         organisation_id=user.organisation_id,
-        display_name=user.display_name,
+        display_name=(stored.get("display_name") if stored else None) or user.display_name,
         email=user.email,
         coordinator_request_status=(
             stored.get("coordinator_request_status", "none") if stored else "none"
         ),
+    )
+
+
+@router.patch("/me", response_model=UserResponse)
+async def update_me(
+    body: UpdateProfileRequest,
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Update profile fields (display name). Role changes go through coordinator approval."""
+    name = (body.display_name or "").strip()
+    if not name or len(name) < 2:
+        raise ValidationError("Display name must be at least 2 characters.")
+    if len(name) > 80:
+        raise ValidationError("Display name must be at most 80 characters.")
+
+    stored = users_repo.get_user(user.user_id) or {
+        "user_id": user.user_id,
+        "role": user.role,
+        "organisation_id": user.organisation_id,
+        "email": user.email,
+    }
+    stored["display_name"] = name
+    stored["email"] = stored.get("email") or user.email
+    stored["role"] = stored.get("role") or user.role
+    stored["organisation_id"] = stored.get("organisation_id") or user.organisation_id
+    saved = users_repo.upsert_user(stored)
+
+    return UserResponse(
+        user_id=user.user_id,
+        role=user.role,
+        organisation_id=user.organisation_id,
+        display_name=saved.get("display_name") or name,
+        email=user.email,
+        coordinator_request_status=saved.get("coordinator_request_status", "none"),
     )
 
 

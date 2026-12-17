@@ -201,10 +201,17 @@ def approve_allocation(plan_id: str, actor_id: str, idempotency_key: str = None)
         assignment = asgn_repo.create_assignment(asgn_data)
         assignments_created.append(assignment)
 
+        item_bits = ", ".join(
+            f"{i.get('quantity')}× {i.get('category')}"
+            for i in (asgn_data.get("items") or [])[:4]
+        ) or "relief items"
         notif_repo.create_notification({
             "recipient_id": asgn_data["destination_organisation_id"],
             "type": "allocation_approved",
-            "message": f"Allocation approved for your request. Assignment {assignment['assignment_id']} created.",
+            "message": (
+                f"Assignment {assignment['assignment_id']} created for your request "
+                f"({item_bits}). Awaiting volunteer pickup."
+            ),
             "related_entity_id": assignment["assignment_id"],
         })
 

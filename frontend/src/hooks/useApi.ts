@@ -3,15 +3,51 @@ import api from '../lib/api';
 import type { InventoryItem, ReliefRequest, AllocationPlan, Assignment, WeatherSnapshot, Notification, OverviewMetrics, ExtractionResult } from '../types';
 
 // Inventory
-export const useInventory = (orgId?: string) =>
-  useQuery({ queryKey: ['inventory', orgId], queryFn: () => api.get<{ items: InventoryItem[]; count: number }>(`/inventory${orgId ? `?organisation_id=${orgId}` : ''}`) });
+export const useInventory = (filters?: { orgId?: string; location?: string }) =>
+  useQuery({
+    queryKey: ['inventory', filters?.orgId, filters?.location],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (filters?.orgId) params.set('organisation_id', filters.orgId);
+      if (filters?.location) params.set('location_name', filters.location);
+      const q = params.toString();
+      return api.get<{ items: InventoryItem[]; count: number }>(`/inventory${q ? `?${q}` : ''}`);
+    },
+  });
 
 export const useInventorySummary = () =>
   useQuery({ queryKey: ['inventory-summary'], queryFn: () => api.get<any>('/inventory/summary') });
 
+const invalidateInventory = (qc: ReturnType<typeof useQueryClient>) => {
+  qc.invalidateQueries({ queryKey: ['inventory'] });
+  qc.invalidateQueries({ queryKey: ['inventory-summary'] });
+  qc.invalidateQueries({ queryKey: ['analytics-overview'] });
+};
+
 export const useCreateInventory = () => {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (data: any) => api.post('/inventory', data), onSuccess: () => qc.invalidateQueries({ queryKey: ['inventory'] }) });
+  return useMutation({
+    mutationFn: (data: any) => api.post<InventoryItem>('/inventory', data),
+    onSuccess: () => invalidateInventory(qc),
+  });
+};
+
+export const useUpdateInventory = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
+      api.patch<InventoryItem>(`/inventory/${id}`, data),
+    onSuccess: () => invalidateInventory(qc),
+  });
+};
+
+export const useWithdrawInventory = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, quantity, reason }: { id: string; quantity: number; reason: string }) =>
+      api.post<InventoryItem>(`/inventory/${id}/withdraw`, { quantity, reason }),
+    onSuccess: () => invalidateInventory(qc),
+  });
 };
 
 // Requests
@@ -28,7 +64,21 @@ export const useCreateRequest = () => {
 
 export const useConfirmRequest = () => {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => api.post(`/requests/${id}/confirm`), onSuccess: () => qc.invalidateQueries({ queryKey: ['requests'] }) });
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/requests/${id}/confirm`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['requests'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+};
+
+export const useCancelRequest = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/requests/${id}/cancel`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['requests'] }),
+  });
 };
 
 // Allocations
@@ -42,7 +92,15 @@ export const useGenerateAllocation = () => {
 
 export const useApproveAllocation = () => {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => api.post(`/allocations/${id}/approve`), onSuccess: () => { qc.invalidateQueries({ queryKey: ['allocations'] }); qc.invalidateQueries({ queryKey: ['assignments'] }); qc.invalidateQueries({ queryKey: ['inventory'] }); } });
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/allocations/${id}/approve`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['allocations'] });
+      qc.invalidateQueries({ queryKey: ['assignments'] });
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
 };
 
 export const useRejectAllocation = () => {
@@ -57,24 +115,73 @@ export const useExplainAllocation = () =>
 export const useAssignments = (status?: string) =>
   useQuery({ queryKey: ['assignments', status], queryFn: () => api.get<{ items: Assignment[]; count: number }>(`/assignments${status ? `?status=${status}` : ''}`) });
 
+export const useAvailableVolunteers = (enabled = true) =>
+  useQuery({
+    queryKey: ['available-volunteers'],
+    queryFn: () =>
+      api.get<{ items: { user_id: string; display_name: string; email?: string }[]; count: number }>(
+        '/assignments/available-volunteers',
+      ),
+    enabled,
+  });
+
+export const useAssignVolunteer = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ assignmentId, volunteerId }: { assignmentId: string; volunteerId: string }) =>
+      api.post(`/assignments/${assignmentId}/assign`, { volunteer_id: volunteerId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['assignments'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+};
+
 export const useClaimAssignment = () => {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => api.post(`/assignments/${id}/claim`), onSuccess: () => qc.invalidateQueries({ queryKey: ['assignments'] }) });
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/assignments/${id}/claim`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['assignments'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
 };
 
 export const usePickupAssignment = () => {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => api.post(`/assignments/${id}/pickup`), onSuccess: () => qc.invalidateQueries({ queryKey: ['assignments'] }) });
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/assignments/${id}/pickup`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['assignments'] });
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
 };
 
 export const useDeliverAssignment = () => {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => api.post(`/assignments/${id}/deliver`), onSuccess: () => qc.invalidateQueries({ queryKey: ['assignments'] }) });
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/assignments/${id}/deliver`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['assignments'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
 };
 
 export const useConfirmDelivery = () => {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => api.post(`/assignments/${id}/confirm`), onSuccess: () => qc.invalidateQueries({ queryKey: ['assignments'] }) });
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/assignments/${id}/confirm`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['assignments'] });
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+      qc.invalidateQueries({ queryKey: ['analytics-overview'] });
+      qc.invalidateQueries({ queryKey: ['requests'] });
+    },
+  });
 };
 
 export const useCancelAssignment = () => {
@@ -84,6 +191,7 @@ export const useCancelAssignment = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['assignments'] });
       qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 };
@@ -96,6 +204,7 @@ export const useReportDisruption = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['assignments'] });
       qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 };
@@ -104,8 +213,21 @@ export const useReportDisruption = () => {
 export const useWeather = (locationId: string) =>
   useQuery({ queryKey: ['weather', locationId], queryFn: () => api.get<WeatherSnapshot>(`/weather/${locationId}`), enabled: !!locationId });
 
-export const useSimulateWeather = () =>
-  useMutation({ mutationFn: (data: { location_id: string; scenario: string }) => api.post('/weather/simulate', data) });
+export const useRefreshWeather = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post('/weather/refresh'),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['weather'] }),
+  });
+};
+
+export const useSimulateWeather = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { location_id: string; scenario: string }) => api.post('/weather/simulate', data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['weather'] }),
+  });
+};
 
 // Replanning
 export const useReplanning = () =>
@@ -113,7 +235,38 @@ export const useReplanning = () =>
 
 export const useGenerateReplanning = () => {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: () => api.post('/replanning/generate'), onSuccess: () => qc.invalidateQueries({ queryKey: ['replanning'] }) });
+  return useMutation({
+    mutationFn: () => api.post('/replanning/generate'),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['replanning'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+};
+
+export const useApproveReplanning = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/replanning/${id}/approve`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['replanning'] });
+      qc.invalidateQueries({ queryKey: ['assignments'] });
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+      qc.invalidateQueries({ queryKey: ['analytics-overview'] });
+    },
+  });
+};
+
+export const useRejectReplanning = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/replanning/${id}/reject`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['replanning'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
 };
 
 // Kits
@@ -192,6 +345,22 @@ export const useMe = () =>
         coordinator_request_status?: string;
       }>('/auth/me'),
   });
+
+export const useUpdateProfile = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { display_name: string }) =>
+      api.patch<{
+        user_id: string;
+        role: string;
+        organisation_id: string;
+        display_name: string;
+        email: string;
+        coordinator_request_status?: string;
+      }>('/auth/me', data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['auth-me'] }),
+  });
+};
 
 export const useCoordinatorRequests = (enabled = true) =>
   useQuery({

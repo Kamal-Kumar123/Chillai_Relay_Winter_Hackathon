@@ -14,6 +14,22 @@ def create_inventory_item(data: Dict[str, Any], actor_id: str) -> Dict[str, Any]
         raise ValidationError("Damaged items cannot be accepted for allocation.")
     if data.get("total_accepted_quantity", 0) < 1:
         raise ValidationError("Quantity must be at least 1.")
+    if not (data.get("organisation_id") or "").strip():
+        raise ValidationError("Collection centre is required.")
+
+    # Fill centre/location from organisation registry when omitted
+    if not data.get("centre_name") or not data.get("location_name"):
+        try:
+            from app.repositories import organisations as org_repo
+            org = org_repo.get_organisation(data["organisation_id"])
+            data.setdefault("centre_name", org.get("name", ""))
+            data["centre_name"] = data.get("centre_name") or org.get("name", "")
+            data["location_name"] = data.get("location_name") or org.get("location_name", "")
+        except Exception:
+            pass
+
+    if not (data.get("location_name") or "").strip():
+        raise ValidationError("Location is required so donors know where stock is held.")
 
     item = inventory_repo.create_inventory(data)
 
@@ -22,7 +38,13 @@ def create_inventory_item(data: Dict[str, Any], actor_id: str) -> Dict[str, Any]
         action="inventory_created",
         entity_type="inventory",
         entity_id=item["inventory_id"],
-        metadata={"category": data["category"], "quantity": data["total_accepted_quantity"]},
+        metadata={
+            "category": data["category"],
+            "quantity": data["total_accepted_quantity"],
+            "centre_name": item.get("centre_name"),
+            "location_name": item.get("location_name"),
+            "donor_name": item.get("donor_name"),
+        },
     )
 
     logger.info(f"Inventory created: {item['inventory_id']}")
@@ -36,8 +58,13 @@ def get_inventory_item(inventory_id: str) -> Dict[str, Any]:
 def list_inventory_items(
     organisation_id: Optional[str] = None,
     category: Optional[str] = None,
+    location_name: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    return inventory_repo.list_inventory(organisation_id=organisation_id, category=category)
+    return inventory_repo.list_inventory(
+        organisation_id=organisation_id,
+        category=category,
+        location_name=location_name,
+    )
 
 
 def update_inventory_item(
@@ -79,6 +106,7 @@ def get_inventory_summary() -> Dict[str, Any]:
     unique_keys = {
         (
             item.get("organisation_id"),
+            item.get("location_name"),
             item.get("category"),
             item.get("size"),
             item.get("beneficiary_group"),
@@ -94,6 +122,7 @@ def get_inventory_summary() -> Dict[str, Any]:
         "total_delivered": 0,
         "by_category": {},
         "by_beneficiary_group": {},
+        "by_location": {},
     }
     for item in items:
         summary["total_available"] += item.get("available_quantity", 0)
@@ -106,6 +135,9 @@ def get_inventory_summary() -> Dict[str, Any]:
 
         bg = item.get("beneficiary_group", "any")
         summary["by_beneficiary_group"][bg] = summary["by_beneficiary_group"].get(bg, 0) + item.get("available_quantity", 0)
+
+        loc = item.get("location_name") or item.get("centre_name") or item.get("organisation_id") or "unknown"
+        summary["by_location"][loc] = summary["by_location"].get(loc, 0) + item.get("available_quantity", 0)
 
     return summary
 

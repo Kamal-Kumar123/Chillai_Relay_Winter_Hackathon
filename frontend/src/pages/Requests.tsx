@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, FileText, Brain } from 'lucide-react';
-import { useRequests, useConfirmRequest } from '../hooks/useApi';
+import { Plus, FileText } from 'lucide-react';
+import { useRequests, useConfirmRequest, useCancelRequest } from '../hooks/useApi';
 import { useAuthStore } from '../stores/authStore';
 import { canCreateRequest } from '../lib/roles';
 import LoadingSpinner from '../components/common/LoadingSpinner';
@@ -12,12 +12,20 @@ export default function Requests() {
   const [statusFilter, setStatusFilter] = useState('');
   const { data, isLoading } = useRequests(statusFilter || undefined);
   const confirmMutation = useConfirmRequest();
+  const cancelMutation = useCancelRequest();
   const role = useAuthStore((s) => s.user?.role);
   const showCreate = canCreateRequest(role);
 
   if (isLoading) return <LoadingSpinner />;
 
   const requests = data?.items || [];
+
+  const handleCancel = (id: string) => {
+    if (!window.confirm('Cancel this relief request?')) return;
+    cancelMutation.mutate(id, {
+      onError: (err: any) => alert(err?.message || 'Cancel failed'),
+    });
+  };
 
   return (
     <div className="space-y-6">
@@ -41,6 +49,7 @@ export default function Requests() {
           <option value="confirmed">Confirmed</option>
           <option value="partially_allocated">Partially Allocated</option>
           <option value="fulfilled">Fulfilled</option>
+          <option value="cancelled">Cancelled</option>
         </select>
       </div>
 
@@ -50,33 +59,50 @@ export default function Requests() {
         <div className="space-y-4">
           {requests.map((req: any) => (
             <div key={req.request_id} className="card">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="flex items-center gap-3">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-3 flex-wrap">
                     <FileText className="w-4 h-4 text-glacier" />
                     <span className="font-mono text-sm text-glacier">{req.request_id}</span>
                     <span className={`badge ${statusColor(req.status)}`}>{req.status}</span>
                   </div>
                   <p className="text-sm text-gray-400 mt-2">Organisation: {req.organisation_id}</p>
+                  {req.destination && (
+                    <p className="text-sm text-teal mt-1">Destination: {req.destination}</p>
+                  )}
+                  {req.deadline && (
+                    <p className="text-sm text-warning mt-1">Deadline: {req.deadline}</p>
+                  )}
                   {req.original_text && (
                     <p className="text-sm text-gray-300 mt-2 italic bg-navy rounded p-2">"{req.original_text}"</p>
                   )}
                   <div className="mt-2 flex flex-wrap gap-2">
                     {req.requested_items?.map((item: any, i: number) => (
-                      <span key={i} className="badge badge-info">{item.quantity}× {item.category} ({item.beneficiary_group})</span>
+                      <span key={i} className="badge badge-info">
+                        {item.quantity}× {item.category} ({item.beneficiary_group})
+                      </span>
                     ))}
                   </div>
                 </div>
-                <div className="text-right text-xs text-gray-500">
+                <div className="text-right text-xs text-gray-500 shrink-0">
                   {formatDate(req.created_at)}
                   {showCreate && (req.status === 'draft' || req.status === 'pending_confirmation') && (
-                    <button
-                      className="block mt-2 btn-success text-xs"
-                      onClick={() => confirmMutation.mutate(req.request_id)}
-                      disabled={confirmMutation.isPending}
-                    >
-                      Confirm
-                    </button>
+                    <div className="mt-2 flex flex-col gap-2 items-end">
+                      <button
+                        className="btn-success text-xs"
+                        onClick={() => confirmMutation.mutate(req.request_id)}
+                        disabled={confirmMutation.isPending}
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        className="btn-secondary text-xs text-critical"
+                        onClick={() => handleCancel(req.request_id)}
+                        disabled={cancelMutation.isPending}
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>

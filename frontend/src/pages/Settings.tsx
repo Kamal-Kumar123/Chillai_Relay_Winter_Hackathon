@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Settings as SettingsIcon, Server, Brain, Shield } from 'lucide-react';
 import {
   useHealth,
@@ -7,11 +7,12 @@ import {
   useRequestCoordinator,
   useApproveCoordinator,
   useRejectCoordinator,
+  useUpdateProfile,
 } from '../hooks/useApi';
 import { useAuthStore } from '../stores/authStore';
 
 export default function Settings() {
-  const { user } = useAuthStore();
+  const { user, login, accessToken } = useAuthStore();
   const { data: health } = useHealth();
   const { data: me } = useMe();
   const isCoordinator = user?.role === 'coordinator';
@@ -19,16 +20,42 @@ export default function Settings() {
   const requestMutation = useRequestCoordinator();
   const approveMutation = useApproveCoordinator();
   const rejectMutation = useRejectCoordinator();
+  const profileMutation = useUpdateProfile();
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [displayName, setDisplayName] = useState(user?.display_name || '');
+
+  useEffect(() => {
+    setDisplayName(me?.display_name || user?.display_name || '');
+  }, [me?.display_name, user?.display_name]);
 
   const requestStatus = me?.coordinator_request_status || 'none';
+
+  const handleSaveProfile = async () => {
+    setMessage('');
+    setError('');
+    try {
+      const res = await profileMutation.mutateAsync({ display_name: displayName.trim() });
+      if (accessToken && user) {
+        login(
+          {
+            ...user,
+            display_name: res.display_name,
+          },
+          accessToken,
+        );
+      }
+      setMessage('Profile updated.');
+    } catch (e: any) {
+      setError(e?.message || 'Could not update profile.');
+    }
+  };
 
   const handleRequest = async () => {
     setMessage('');
     setError('');
     try {
-      const res = await requestMutation.mutateAsync() as { message?: string };
+      const res = (await requestMutation.mutateAsync()) as { message?: string };
       setMessage(res?.message || 'Request sent.');
     } catch (e: any) {
       setError(e?.message || 'Could not send request.');
@@ -39,7 +66,7 @@ export default function Settings() {
     setMessage('');
     setError('');
     try {
-      const res = await approveMutation.mutateAsync(userId) as { message?: string };
+      const res = (await approveMutation.mutateAsync(userId)) as { message?: string };
       setMessage(res?.message || 'Approved.');
     } catch (e: any) {
       setError(e?.message || 'Approve failed.');
@@ -50,29 +77,66 @@ export default function Settings() {
     setMessage('');
     setError('');
     try {
-      const res = await rejectMutation.mutateAsync(userId) as { message?: string };
+      const res = (await rejectMutation.mutateAsync(userId)) as { message?: string };
       setMessage(res?.message || 'Rejected.');
     } catch (e: any) {
       setError(e?.message || 'Reject failed.');
     }
   };
 
+  const llmProvider = health?.llm_provider || 'unknown';
+  const futureNote =
+    llmProvider === 'groq'
+      ? 'Amazon Bedrock kept as future/AWS-hackathon provider (set LLM_PROVIDER=bedrock when quota allows).'
+      : llmProvider === 'bedrock'
+        ? 'Running on Amazon Bedrock.'
+        : 'Cloud providers: Groq (current demo) or Amazon Bedrock (future).';
+
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
       <h1 className="text-2xl font-bold">Settings</h1>
 
       <div className="card">
-        <h3 className="font-semibold mb-3 flex items-center gap-2"><SettingsIcon className="w-4 h-4 text-glacier" /> Current User</h3>
-        <div className="space-y-2 text-sm">
-          <p><span className="text-gray-400">User ID:</span> {user?.user_id}</p>
-          <p><span className="text-gray-400">Role:</span> <span className="capitalize">{user?.role?.replace('_', ' ')}</span></p>
-          <p><span className="text-gray-400">Organisation:</span> {user?.organisation_id}</p>
-          <p><span className="text-gray-400">Email:</span> {user?.email}</p>
+        <h3 className="font-semibold mb-3 flex items-center gap-2">
+          <SettingsIcon className="w-4 h-4 text-glacier" /> Profile
+        </h3>
+        <div className="space-y-3 text-sm">
+          <p>
+            <span className="text-gray-400">User ID:</span> {user?.user_id}
+          </p>
+          <p>
+            <span className="text-gray-400">Role:</span>{' '}
+            <span className="capitalize">{user?.role?.replace('_', ' ')}</span>
+          </p>
+          <p>
+            <span className="text-gray-400">Organisation:</span> {user?.organisation_id}
+          </p>
+          <p>
+            <span className="text-gray-400">Email:</span> {user?.email}
+          </p>
+          <label className="block text-xs text-gray-400">
+            Display name
+            <input
+              className="input-field mt-1 text-sm"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              spellCheck={false}
+            />
+          </label>
+          <button
+            className="btn-primary text-sm"
+            onClick={handleSaveProfile}
+            disabled={profileMutation.isPending || !displayName.trim()}
+          >
+            {profileMutation.isPending ? 'Saving…' : 'Save profile'}
+          </button>
         </div>
       </div>
 
       <div className="card">
-        <h3 className="font-semibold mb-3 flex items-center gap-2"><Shield className="w-4 h-4 text-glacier" /> Coordinator Access</h3>
+        <h3 className="font-semibold mb-3 flex items-center gap-2">
+          <Shield className="w-4 h-4 text-glacier" /> Coordinator Access
+        </h3>
         {isCoordinator ? (
           <div className="space-y-4">
             <p className="text-sm text-gray-400">Pending requests to become coordinator</p>
@@ -83,11 +147,16 @@ export default function Settings() {
             ) : (
               <div className="space-y-3">
                 {requests!.items.map((req) => (
-                  <div key={req.user_id} className="flex items-center justify-between gap-3 border border-gray-700 rounded-lg p-3">
+                  <div
+                    key={req.user_id}
+                    className="flex items-center justify-between gap-3 border border-gray-700 rounded-lg p-3"
+                  >
                     <div className="text-sm min-w-0">
                       <p className="font-medium text-gray-200 truncate">{req.display_name}</p>
                       <p className="text-xs text-gray-500 truncate">{req.email}</p>
-                      <p className="text-xs text-gray-500 capitalize">Current role: {req.role.replace('_', ' ')}</p>
+                      <p className="text-xs text-gray-500 capitalize">
+                        Current role: {req.role.replace('_', ' ')}
+                      </p>
                     </div>
                     <div className="flex gap-2 shrink-0">
                       <button
@@ -126,7 +195,11 @@ export default function Settings() {
             )}
             <button
               className="btn-primary"
-              disabled={requestMutation.isPending || requestStatus === 'pending' || requestStatus === 'approved'}
+              disabled={
+                requestMutation.isPending ||
+                requestStatus === 'pending' ||
+                requestStatus === 'approved'
+              }
               onClick={handleRequest}
             >
               {requestMutation.isPending ? 'Sending…' : 'Request coordinator access'}
@@ -138,23 +211,52 @@ export default function Settings() {
       </div>
 
       <div className="card">
-        <h3 className="font-semibold mb-3 flex items-center gap-2"><Server className="w-4 h-4 text-teal" /> System Status</h3>
+        <h3 className="font-semibold mb-3 flex items-center gap-2">
+          <Server className="w-4 h-4 text-teal" /> System Status
+        </h3>
         <div className="space-y-2 text-sm">
           <div className="flex items-center gap-2">
-            <div className={`w-2 h-2 rounded-full ${health?.status === 'healthy' ? 'bg-success' : 'bg-critical'}`} />
+            <div
+              className={`w-2 h-2 rounded-full ${health?.status === 'healthy' ? 'bg-success' : 'bg-critical'}`}
+            />
             <span>API: {health?.status || 'unknown'}</span>
           </div>
-          <p><span className="text-gray-400">Environment:</span> {health?.environment || 'N/A'}</p>
-          <p><span className="text-gray-400">Version:</span> {health?.version || '0.1.0'}</p>
+          <p>
+            <span className="text-gray-400">Environment:</span> {health?.environment || 'N/A'}
+          </p>
+          <p>
+            <span className="text-gray-400">Auth:</span> {health?.auth_provider || 'google'} + JWT
+          </p>
+          <p>
+            <span className="text-gray-400">Weather:</span> {health?.weather_provider || 'N/A'}
+          </p>
+          <p>
+            <span className="text-gray-400">Version:</span> {health?.version || '0.1.0'}
+          </p>
         </div>
       </div>
 
       <div className="card">
-        <h3 className="font-semibold mb-3 flex items-center gap-2"><Brain className="w-4 h-4 text-glacier" /> AI Configuration</h3>
+        <h3 className="font-semibold mb-3 flex items-center gap-2">
+          <Brain className="w-4 h-4 text-glacier" /> AI Configuration
+        </h3>
         <div className="space-y-2 text-sm text-gray-400">
-          <p>Provider: Ollama (Local)</p>
-          <p>Model: Qwen3 8B</p>
-          <p>Cloud LLM: Disabled in development</p>
+          <p>
+            Provider: <span className="text-gray-200 uppercase">{llmProvider}</span>
+          </p>
+          <p>
+            Model: <span className="text-gray-200">{health?.llm_model || 'N/A'}</span>
+          </p>
+          <p>
+            Cloud LLM:{' '}
+            <span className="text-gray-200">
+              {health?.allow_cloud_llm ? 'Allowed' : 'Blocked (local/dev gate)'}
+            </span>
+          </p>
+          <p className="text-xs text-gray-500 pt-1">{futureNote}</p>
+          <p className="text-xs text-gray-500">
+            AI: needs extraction · allocation explain · knowledge RAG
+          </p>
         </div>
       </div>
     </div>

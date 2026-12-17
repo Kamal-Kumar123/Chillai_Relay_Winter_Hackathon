@@ -1,7 +1,133 @@
-import { useRef, useState } from 'react';
-import { BookOpen, Search, Upload, FileText } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { BookOpen, Search, Upload, FileText, ExternalLink } from 'lucide-react';
 import { useKnowledgeDocuments, useKnowledgeSearch, useKnowledgeUpload } from '../hooks/useApi';
 import { useAuthStore } from '../stores/authStore';
+import api from '../lib/api';
+
+const CITE_RE = /\[Source:\s*([^,\]]+?)\s*,\s*page\s+(\d+)\s*\]/gi;
+
+function applyInlineMarkdown(text: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const re = /(\*\*[^*]+\*\*)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) nodes.push(text.slice(last, m.index));
+    nodes.push(
+      <strong key={`b-${key++}`} className="text-white font-semibold">
+        {m[1].slice(2, -2)}
+      </strong>,
+    );
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
+async function openDocumentPage(source: string, page: number | string) {
+  const pageNum = String(page).replace(/\D/g, '') || '1';
+  try {
+    const blob = await api.getBlob(`/knowledge/files/${encodeURIComponent(source)}`);
+    const url = URL.createObjectURL(blob);
+    const isPdf = source.toLowerCase().endsWith('.pdf') || blob.type === 'application/pdf';
+    window.open(isPdf ? `${url}#page=${pageNum}` : url, '_blank', 'noopener,noreferrer');
+    // Revoke later so the viewer can load
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err: any) {
+    alert(err?.message || 'Could not open document.');
+  }
+}
+
+function CitationChip({ source, page }: { source: string; page: number | string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => openDocumentPage(source.trim(), page)}
+      className="inline-flex items-center gap-1 align-middle mx-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-glacier/15 text-glacier border border-glacier/30 hover:bg-glacier/25 transition-colors"
+      title={`Open ${source} — page ${page}`}
+    >
+      p.{page}
+      <ExternalLink className="w-3 h-3 opacity-70" />
+    </button>
+  );
+}
+
+function renderLineWithCites(line: string, keyPrefix: string): ReactNode {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let i = 0;
+  const re = new RegExp(CITE_RE.source, 'gi');
+  while ((m = re.exec(line)) !== null) {
+    if (m.index > last) {
+      parts.push(...applyInlineMarkdown(line.slice(last, m.index)));
+    }
+    parts.push(
+      <CitationChip key={`${keyPrefix}-c-${i++}`} source={m[1]} page={m[2]} />,
+    );
+    last = m.index + m[0].length;
+  }
+  if (last < line.length) parts.push(...applyInlineMarkdown(line.slice(last)));
+  return <>{parts}</>;
+}
+
+function FormattedAnswer({ answer }: { answer: string }) {
+  const lines = answer.replace(/\r\n/g, '\n').split('\n');
+  const blocks: ReactNode[] = [];
+  let listItems: string[] = [];
+  let key = 0;
+
+  const flushList = () => {
+    if (!listItems.length) return;
+    blocks.push(
+      <ul key={`ul-${key++}`} className="my-2 space-y-1.5 list-disc pl-5 text-gray-300">
+        {listItems.map((item, idx) => (
+          <li key={idx} className="leading-relaxed">
+            {renderLineWithCites(item, `li-${key}-${idx}`)}
+          </li>
+        ))}
+      </ul>,
+    );
+    listItems = [];
+  };
+
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const trimmed = line.trim();
+    if (!trimmed) {
+      flushList();
+      continue;
+    }
+    if (/^#{1,3}\s+/.test(trimmed)) {
+      flushList();
+      const text = trimmed.replace(/^#{1,3}\s+/, '');
+      blocks.push(
+        <h4 key={`h-${key++}`} className="text-base font-semibold text-white mt-4 mb-2 first:mt-0">
+          {renderLineWithCites(text, `h-${key}`)}
+        </h4>,
+      );
+      continue;
+    }
+    if (/^[-*•]\s+/.test(trimmed)) {
+      listItems.push(trimmed.replace(/^[-*•]\s+/, ''));
+      continue;
+    }
+    if (/^\d+\.\s+/.test(trimmed)) {
+      listItems.push(trimmed.replace(/^\d+\.\s+/, ''));
+      continue;
+    }
+    flushList();
+    blocks.push(
+      <p key={`p-${key++}`} className="text-sm text-gray-300 leading-relaxed my-2">
+        {renderLineWithCites(trimmed, `p-${key}`)}
+      </p>,
+    );
+  }
+  flushList();
+
+  return <div className="knowledge-answer">{blocks}</div>;
+}
 
 export default function Knowledge() {
   const [query, setQuery] = useState('');
@@ -116,6 +242,7 @@ export default function Knowledge() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            spellCheck={false}
           />
           <button
             className="btn-primary"
@@ -130,25 +257,10 @@ export default function Knowledge() {
       {result && (
         <div className="card">
           <h3 className="font-semibold mb-3">Answer</h3>
-          <div className="text-sm text-gray-300 whitespace-pre-wrap">{result.answer}</div>
-
-          {result.citations?.length > 0 && (
-            <div className="mt-4 border-t border-gray-700 pt-4">
-              <h4 className="text-sm font-medium text-gray-400 mb-2">
-                Sources ({result.citations.length})
-              </h4>
-              {result.citations.map((c: any, i: number) => (
-                <div key={i} className="bg-navy rounded-lg p-3 mb-2 text-sm">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="badge badge-info">Page {c.page}</span>
-                    <span className="text-gray-400">{c.source}</span>
-                    <span className="text-xs text-gray-500">Relevance: {c.relevance}</span>
-                  </div>
-                  <p className="text-gray-400 text-xs">{c.excerpt}</p>
-                </div>
-              ))}
-            </div>
-          )}
+          <FormattedAnswer answer={result.answer || ''} />
+          <p className="text-xs text-gray-500 mt-4">
+            Blue <span className="text-glacier">p.N</span> chips open that page in the source PDF.
+          </p>
         </div>
       )}
     </div>

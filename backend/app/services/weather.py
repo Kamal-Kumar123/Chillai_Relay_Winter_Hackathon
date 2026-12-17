@@ -157,9 +157,13 @@ def simulate_weather(location_id: str, scenario: str = "severe_snowfall") -> Dic
 
 
 async def refresh_all_locations() -> List[Dict[str, Any]]:
+    """Force-refresh every Kashmir location (bypasses cache)."""
     results = []
     for loc_id in KASHMIR_LOCATIONS:
-        snapshot = await get_weather(loc_id)
+        if settings.WEATHER_PROVIDER == "fixture":
+            snapshot = _get_fixture_weather(loc_id)
+        else:
+            snapshot = await _get_live_weather(loc_id)
         results.append(snapshot)
     return results
 

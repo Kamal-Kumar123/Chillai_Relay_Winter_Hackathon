@@ -24,18 +24,55 @@ export default function Volunteer() {
   const [tab, setTab] = useState<'open' | 'my'>('open');
   const [disruptId, setDisruptId] = useState<string | null>(null);
   const [disruptReason, setDisruptReason] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   if (loadingAll) return <LoadingSpinner />;
 
   const all = allData?.items || [];
   const openAssignments = all.filter((a: any) => a.status === 'open');
   const myAssignments = all.filter((a: any) => a.volunteer_id === user?.user_id);
-
   const shown = tab === 'open' ? openAssignments : myAssignments;
+
+  const errMsg = (err: any, fallback: string) =>
+    err?.message || err?.error?.message || fallback;
+
+  const handleClaim = (id: string) => {
+    setActionError(null);
+    claimMutation.mutate(id, {
+      onSuccess: () => setTab('my'),
+      onError: (err: any) =>
+        setActionError(
+          errMsg(err, 'Could not claim — this assignment may already be taken. Refresh and try another.'),
+        ),
+    });
+  };
+
+  const handlePickup = (id: string) => {
+    setActionError(null);
+    pickupMutation.mutate(id, {
+      onError: (err: any) => setActionError(errMsg(err, 'Pickup failed')),
+    });
+  };
+
+  const handleDeliver = (id: string) => {
+    setActionError(null);
+    deliverMutation.mutate(id, {
+      onError: (err: any) => setActionError(errMsg(err, 'Deliver failed')),
+    });
+  };
+
+  const handleCancel = (id: string) => {
+    if (!window.confirm('Cancel this claimed assignment? Stock will return to available.')) return;
+    setActionError(null);
+    cancelMutation.mutate(id, {
+      onError: (err: any) => setActionError(errMsg(err, 'Cancel failed')),
+    });
+  };
 
   const submitDisruption = (id: string) => {
     const reason = disruptReason.trim();
     if (!reason) return;
+    setActionError(null);
     disruptMutation.mutate(
       { id, reason },
       {
@@ -43,6 +80,7 @@ export default function Volunteer() {
           setDisruptId(null);
           setDisruptReason('');
         },
+        onError: (err: any) => setActionError(errMsg(err, 'Could not report disruption')),
       },
     );
   };
@@ -51,7 +89,9 @@ export default function Volunteer() {
     <div className="space-y-6 max-w-2xl mx-auto">
       <div className="text-center">
         <h1 className="text-2xl font-bold">Volunteer Portal</h1>
-        <p className="text-sm text-gray-400 mt-1">Claim and manage your delivery assignments</p>
+        <p className="text-sm text-gray-400 mt-1">
+          Claim open runs → pickup at centre → deliver → NGO confirms receipt
+        </p>
       </div>
 
       <div className="flex gap-2 justify-center">
@@ -69,13 +109,22 @@ export default function Volunteer() {
         </button>
       </div>
 
+      {actionError && (
+        <div className="rounded-lg border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">
+          {actionError}
+          <button className="ml-2 text-xs underline" onClick={() => setActionError(null)}>
+            dismiss
+          </button>
+        </div>
+      )}
+
       {shown.length === 0 ? (
         <EmptyState title={tab === 'open' ? 'No open assignments' : 'No tasks assigned'} />
       ) : (
         <div className="space-y-3">
           {shown.map((a: any) => (
             <div key={a.assignment_id} className="card">
-              <div className="flex items-center gap-2 mb-3">
+              <div className="flex items-center gap-2 mb-3 flex-wrap">
                 <Truck className="w-4 h-4 text-teal" />
                 <span className="font-mono text-xs text-glacier">{a.assignment_id}</span>
                 <span className={`badge ${statusColor(a.status)}`}>{a.status}</span>
@@ -96,10 +145,11 @@ export default function Volunteer() {
                 {a.status === 'open' && (
                   <button
                     className="btn-primary text-sm"
-                    onClick={() => claimMutation.mutate(a.assignment_id)}
+                    onClick={() => handleClaim(a.assignment_id)}
                     disabled={claimMutation.isPending}
                   >
-                    <Hand className="w-3 h-3 mr-1 inline" /> Claim
+                    <Hand className="w-3 h-3 mr-1 inline" />
+                    {claimMutation.isPending ? 'Claiming…' : 'Claim'}
                   </button>
                 )}
 
@@ -107,16 +157,14 @@ export default function Volunteer() {
                   <>
                     <button
                       className="btn-primary text-sm"
-                      onClick={() => pickupMutation.mutate(a.assignment_id)}
+                      onClick={() => handlePickup(a.assignment_id)}
                       disabled={pickupMutation.isPending}
                     >
                       <Package className="w-3 h-3 mr-1 inline" /> Confirm Pickup
                     </button>
                     <button
                       className="btn-secondary text-sm"
-                      onClick={() =>
-                        cancelMutation.mutate(a.assignment_id)
-                      }
+                      onClick={() => handleCancel(a.assignment_id)}
                       disabled={cancelMutation.isPending}
                     >
                       <XCircle className="w-3 h-3 mr-1 inline" /> Cancel
@@ -126,6 +174,7 @@ export default function Volunteer() {
                       onClick={() => {
                         setDisruptId(a.assignment_id);
                         setDisruptReason('');
+                        setActionError(null);
                       }}
                     >
                       <AlertTriangle className="w-3 h-3 mr-1 inline" /> Report Disruption
@@ -137,7 +186,7 @@ export default function Volunteer() {
                   <>
                     <button
                       className="btn-success text-sm"
-                      onClick={() => deliverMutation.mutate(a.assignment_id)}
+                      onClick={() => handleDeliver(a.assignment_id)}
                       disabled={deliverMutation.isPending}
                     >
                       <CheckCircle className="w-3 h-3 mr-1 inline" /> Mark Delivered
@@ -147,11 +196,22 @@ export default function Volunteer() {
                       onClick={() => {
                         setDisruptId(a.assignment_id);
                         setDisruptReason('');
+                        setActionError(null);
                       }}
                     >
                       <AlertTriangle className="w-3 h-3 mr-1 inline" /> Report Disruption
                     </button>
                   </>
+                )}
+
+                {a.status === 'delivered' && a.volunteer_id === user?.user_id && (
+                  <p className="text-xs text-success">Delivered — waiting for NGO Confirm Receipt</p>
+                )}
+                {a.status === 'receipt_confirmed' && a.volunteer_id === user?.user_id && (
+                  <p className="text-xs text-success">Receipt confirmed — run complete</p>
+                )}
+                {a.status === 'disrupted' && a.volunteer_id === user?.user_id && (
+                  <p className="text-xs text-warning">Disrupted — inventory released</p>
                 )}
               </div>
 
@@ -163,6 +223,9 @@ export default function Volunteer() {
                     placeholder="Road blocked by snowfall / vehicle issue / destination unreachable..."
                     value={disruptReason}
                     onChange={(e) => setDisruptReason(e.target.value)}
+                    spellCheck={false}
+                    autoCorrect="off"
+                    autoCapitalize="off"
                   />
                   <div className="flex gap-2">
                     <button
@@ -170,7 +233,7 @@ export default function Volunteer() {
                       disabled={!disruptReason.trim() || disruptMutation.isPending}
                       onClick={() => submitDisruption(a.assignment_id)}
                     >
-                      Submit Disruption
+                      {disruptMutation.isPending ? 'Submitting…' : 'Submit Disruption'}
                     </button>
                     <button
                       className="btn-secondary text-sm"
@@ -182,9 +245,6 @@ export default function Volunteer() {
                       Dismiss
                     </button>
                   </div>
-                  {disruptMutation.isError && (
-                    <p className="text-xs text-red-400">Could not report disruption. Try again.</p>
-                  )}
                 </div>
               )}
             </div>
