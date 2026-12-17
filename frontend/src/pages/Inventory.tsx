@@ -26,6 +26,12 @@ export default function Inventory() {
   });
 
   const categories = [...new Set(items.map((i: any) => i.category))];
+  const uniqueItemTypes = new Set(
+    items.map(
+      (i: any) =>
+        `${i.organisation_id}|${i.category}|${i.size}|${i.beneficiary_group}|${i.condition || ''}`,
+    ),
+  ).size;
 
   return (
     <div className="space-y-6">
@@ -41,12 +47,12 @@ export default function Inventory() {
         )}
       </div>
 
-      {summary && (
+      {(summary || items.length > 0) && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <StatCard title="Total Items" value={summary.total_items} icon={Package} />
-          <StatCard title="Available" value={summary.total_available} icon={Package} color="text-success" />
-          <StatCard title="Reserved" value={summary.total_reserved} icon={Package} color="text-warning" />
-          <StatCard title="Delivered" value={summary.total_delivered} icon={Package} color="text-teal" />
+          <StatCard title="Total Items" value={uniqueItemTypes} icon={Package} />
+          <StatCard title="Available" value={summary?.total_available ?? 0} icon={Package} color="text-success" />
+          <StatCard title="Reserved" value={summary?.total_reserved ?? 0} icon={Package} color="text-warning" />
+          <StatCard title="Delivered" value={summary?.total_delivered ?? 0} icon={Package} color="text-teal" />
         </div>
       )}
 
@@ -72,6 +78,7 @@ export default function Inventory() {
                 <th className="text-left py-3 px-4 text-gray-400 font-medium">Category</th>
                 <th className="text-left py-3 px-4 text-gray-400 font-medium">Size</th>
                 <th className="text-left py-3 px-4 text-gray-400 font-medium">Group</th>
+                <th className="text-left py-3 px-4 text-gray-400 font-medium">Condition</th>
                 <th className="text-right py-3 px-4 text-gray-400 font-medium">Available</th>
                 <th className="text-right py-3 px-4 text-gray-400 font-medium">Reserved</th>
                 <th className="text-right py-3 px-4 text-gray-400 font-medium">Delivered</th>
@@ -85,6 +92,7 @@ export default function Inventory() {
                   <td className="py-3 px-4 capitalize">{item.category.replace('_', ' ')}</td>
                   <td className="py-3 px-4 text-gray-400">{item.size}</td>
                   <td className="py-3 px-4 capitalize text-gray-400">{item.beneficiary_group}</td>
+                  <td className="py-3 px-4 capitalize text-gray-400">{item.condition || '—'}</td>
                   <td className="py-3 px-4 text-right font-semibold text-success">{item.available_quantity}</td>
                   <td className="py-3 px-4 text-right text-warning">{item.reserved_quantity}</td>
                   <td className="py-3 px-4 text-right text-teal">{item.delivered_quantity}</td>

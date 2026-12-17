@@ -8,6 +8,8 @@ class ApiClient {
   private baseUrl: string;
   private currentUserId: string = '';
   private accessToken: string | null = null;
+  private onUnauthorized: (() => void) | null = null;
+  private handlingUnauthorized = false;
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl;
@@ -21,6 +23,20 @@ class ApiClient {
   clearAuth() {
     this.accessToken = null;
     this.currentUserId = '';
+  }
+
+  /** Called once on 401 — clear session + redirect to login (no error UI). */
+  setUnauthorizedHandler(handler: () => void) {
+    this.onUnauthorized = handler;
+  }
+
+  private handleUnauthorized(): never {
+    if (!this.handlingUnauthorized) {
+      this.handlingUnauthorized = true;
+      this.clearAuth();
+      this.onUnauthorized?.();
+    }
+    throw new ApiError('UNAUTHORIZED', 'Redirecting to login…', 401);
   }
 
   setUser(userId: string) {
@@ -51,6 +67,10 @@ class ApiClient {
       ...fetchOptions,
       headers,
     });
+
+    if (response.status === 401) {
+      this.handleUnauthorized();
+    }
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ error: { message: response.statusText } }));
@@ -86,6 +106,10 @@ class ApiClient {
       headers: this.authHeaders(userId, false),
       body: formData,
     });
+
+    if (response.status === 401) {
+      this.handleUnauthorized();
+    }
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ error: { message: response.statusText } }));

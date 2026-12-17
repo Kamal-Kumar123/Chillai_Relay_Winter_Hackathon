@@ -1,0 +1,141 @@
+"""Groq Llama LLM provider (OpenAI-compatible chat API)."""
+from __future__ import annotations
+
+import json
+import re
+import time
+from typing import Any, Dict, Type
+
+import httpx
+from pydantic import BaseModel
+
+from app.ai.base import BaseLLMProvider, LLMResponse
+from app.core.config import settings
+from app.core.logging import logger
+
+
+def _strip_json_fences(text: str) -> str:
+    text = text.strip()
+    match = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", text)
+    if match:
+        return match.group(1).strip()
+    return text
+
+
+class GroqProvider(BaseLLMProvider):
+    def __init__(self):
+        self.api_key = settings.GROQ_API_KEY
+        self.base_url = settings.GROQ_BASE_URL.rstrip("/")
+        self.model = settings.LLM_MODEL
+        self.temperature = settings.LLM_TEMPERATURE
+        self.max_tokens = settings.LLM_MAX_OUTPUT_TOKENS
+        self.timeout = settings.LLM_TIMEOUT_SECONDS
+        if not self.api_key:
+            raise ValueError("GROQ_API_KEY is required when LLM_PROVIDER=groq")
+
+    def _headers(self) -> Dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+
+    async def generate(self, prompt: str, **kwargs) -> LLMResponse:
+        start = time.time()
+        try:
+            system = kwargs.get("system", "")
+            messages = []
+            if system:
+                messages.append({"role": "system", "content": system})
+            messages.append({"role": "user", "content": prompt})
+
+            payload: Dict[str, Any] = {
+                "model": self.model,
+                "messages": messages,
+                "temperature": kwargs.get("temperature", self.temperature),
+                "max_tokens": kwargs.get("max_tokens", self.max_tokens),
+            }
+            if kwargs.get("json_mode"):
+                payload["response_format"] = {"type": "json_object"}
+
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                resp = await client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers=self._headers(),
+                    json=payload,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+
+            choice = (data.get("choices") or [{}])[0]
+            text = (choice.get("message") or {}).get("content") or ""
+            usage = data.get("usage") or {}
+            latency = (time.time() - start) * 1000
+            return LLMResponse(
+                text=text,
+                model=self.model,
+                provider="groq",
+                tokens_used=usage.get("total_tokens", 0),
+                latency_ms=round(latency, 2),
+                success=True,
+            )
+        except Exception as e:
+            latency = (time.time() - start) * 1000
+            logger.error(f"Groq generate error: {e}")
+            return LLMResponse(
+                text="",
+                model=self.model,
+                provider="groq",
+                latency_ms=round(latency, 2),
+                success=False,
+                error=str(e),
+            )
+
+    async def extract_structured(
+        self, prompt: str, schema: Type[BaseModel], **kwargs
+    ) -> LLMResponse:
+        json_schema = schema.model_json_schema()
+        system = kwargs.pop(
+            "system",
+            "You extract structured data. Respond with valid JSON only. No markdown.",
+        )
+        augmented = (
+            f"{prompt}\n\nRespond ONLY with valid JSON matching this schema:\n"
+            f"{json.dumps(json_schema, indent=2)}"
+        )
+        resp = await self.generate(
+            augmented, system=system, json_mode=True, **kwargs
+        )
+        if resp.success:
+            try:
+                parsed = json.loads(_strip_json_fences(resp.text))
+                validated = schema.model_validate(parsed)
+                resp.structured = validated.model_dump()
+            except Exception as e:
+                resp.success = False
+                resp.error = f"Parse error: {e}"
+        return resp
+
+    async def health_check(self) -> Dict[str, Any]:
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                resp = await client.get(
+                    f"{self.base_url}/models",
+                    headers=self._headers(),
+                )
+                resp.raise_for_status()
+            return {
+                "status": "healthy",
+                "provider": "groq",
+                "model": self.model,
+            }
+        except Exception as e:
+            return {"status": "unhealthy", "error": str(e)}
+
+    def get_capabilities(self) -> Dict[str, Any]:
+        return {
+            "provider": "groq",
+            "model": self.model,
+            "structured_output": True,
+            "streaming": False,
+            "tool_calling": False,
+        }

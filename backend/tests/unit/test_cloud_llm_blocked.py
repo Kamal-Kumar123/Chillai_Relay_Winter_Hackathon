@@ -15,6 +15,18 @@ def test_cloud_llm_blocked_gemini():
         s.validate_cloud_llm("gemini")
 
 
+def test_cloud_llm_blocked_groq():
+    s = Settings(APP_ENV="development", ALLOW_CLOUD_LLM=False)
+    with pytest.raises(ValueError, match="Cloud LLM provider"):
+        s.validate_cloud_llm("groq")
+
+
+def test_cloud_llm_allowed_when_flag_true():
+    s = Settings(APP_ENV="development", ALLOW_CLOUD_LLM=True)
+    s.validate_cloud_llm("groq")
+    s.validate_cloud_llm("bedrock")
+
+
 def test_ollama_allowed_in_dev():
     s = Settings(APP_ENV="development", ALLOW_CLOUD_LLM=False)
     s.validate_cloud_llm("ollama")

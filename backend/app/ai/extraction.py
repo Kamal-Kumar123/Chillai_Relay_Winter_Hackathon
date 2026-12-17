@@ -25,15 +25,27 @@ async def extract_relief_needs(text: str) -> Dict[str, Any]:
         result["original_text"] = text
         result["status"] = "PENDING_CONFIRMATION"
 
-        missing = result.get("missing_fields", [])
+        # Accessories / blankets: default one_size so missing size is not a false skip
+        _ONE_SIZE = {"blanket", "socks", "winter_cap", "gloves"}
+        for item in result.get("items", []):
+            if item.get("category") in _ONE_SIZE and not item.get("size"):
+                item["size"] = "one_size"
+
+        missing: list = []
         for i, item in enumerate(result.get("items", [])):
             if not item.get("quantity"):
                 missing.append(f"items[{i}].quantity")
-            if not item.get("size") and item.get("category") not in ("blanket",):
+            cat = item.get("category")
+            if not item.get("size") and cat not in _ONE_SIZE:
                 missing.append(f"items[{i}].size")
-            if not item.get("category"):
+            if not cat:
                 missing.append(f"items[{i}].category")
-        result["missing_fields"] = list(set(missing))
+        for field in result.get("missing_fields") or []:
+            if field.endswith(".size"):
+                continue  # rebuild size warnings above
+            if field not in missing:
+                missing.append(field)
+        result["missing_fields"] = missing
 
         return result
 
@@ -92,11 +104,16 @@ def _fallback_extraction(text: str) -> Dict[str, Any]:
                 })
                 break
 
+    _ONE_SIZE = {"blanket", "socks", "winter_cap", "gloves"}
+    for item in items:
+        if item.get("category") in _ONE_SIZE and not item.get("size"):
+            item["size"] = "one_size"
+
     missing = []
     for i, item in enumerate(items):
         if not item.get("quantity"):
             missing.append(f"items[{i}].quantity")
-        if not item.get("size") and item.get("category") not in ("blanket",):
+        if not item.get("size") and item.get("category") not in _ONE_SIZE:
             missing.append(f"items[{i}].size")
 
     return {

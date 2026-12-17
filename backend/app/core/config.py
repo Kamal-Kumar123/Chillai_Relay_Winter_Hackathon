@@ -22,10 +22,12 @@ class Settings(BaseSettings):
     APP_DEBUG: bool = True
     API_PREFIX: str = "/api/v1"
 
-    # LLM
+    # LLM — ollama | bedrock | groq (switch via LLM_PROVIDER; Bedrock kept for AWS hackathon)
     LLM_PROVIDER: str = "ollama"
     LLM_MODEL: str = "qwen3:8b"
     OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
+    GROQ_API_KEY: str = ""
+    GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
     LLM_TEMPERATURE: float = 0.1
     LLM_CONTEXT_LENGTH: int = 8192
     LLM_MAX_OUTPUT_TOKENS: int = 1024

@@ -76,8 +76,18 @@ def withdraw_inventory_item(
 
 def get_inventory_summary() -> Dict[str, Any]:
     items = inventory_repo.list_inventory()
+    unique_keys = {
+        (
+            item.get("organisation_id"),
+            item.get("category"),
+            item.get("size"),
+            item.get("beneficiary_group"),
+            item.get("condition"),
+        )
+        for item in items
+    }
     summary = {
-        "total_items": len(items),
+        "total_items": len(unique_keys),
         "total_available": 0,
         "total_reserved": 0,
         "total_dispatched": 0,

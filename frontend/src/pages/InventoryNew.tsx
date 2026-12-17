@@ -17,14 +17,20 @@ export default function InventoryNew() {
     size: 'one_size',
     beneficiary_group: 'any',
     condition: 'new',
-    total_accepted_quantity: 1,
   });
+  const [quantityText, setQuantityText] = useState('1');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const qty = parseInt(quantityText, 10);
+    if (!Number.isFinite(qty) || qty < 1) {
+      alert('Quantity must be at least 1');
+      return;
+    }
     try {
       await createMutation.mutateAsync({
         ...form,
+        total_accepted_quantity: qty,
         organisation_id: user?.organisation_id || 'org-centre-1',
       });
       navigate('/inventory');
@@ -63,7 +69,16 @@ export default function InventoryNew() {
         </div>
         <div>
           <label className="block text-sm text-gray-400 mb-1">Quantity</label>
-          <input type="number" min={1} className="input-field" value={form.total_accepted_quantity} onChange={(e) => setForm({ ...form, total_accepted_quantity: parseInt(e.target.value) || 1 })} />
+          <input
+            type="number"
+            min={1}
+            className="input-field"
+            value={quantityText}
+            onChange={(e) => setQuantityText(e.target.value)}
+            onBlur={() => {
+              if (quantityText.trim() === '') setQuantityText('1');
+            }}
+          />
         </div>
         <div className="flex gap-3 pt-2">
           <button type="submit" className="btn-primary" disabled={createMutation.isPending}>

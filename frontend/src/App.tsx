@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { useAuthStore } from './stores/authStore';
 import { canAccessPath } from './lib/roles';
+import api from './lib/api';
 import AppLayout from './components/layout/AppLayout';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
@@ -48,9 +50,23 @@ function RoleRoute() {
   return <Outlet />;
 }
 
+function UnauthorizedRedirect() {
+  const logout = useAuthStore((s) => s.logout);
+  useEffect(() => {
+    api.setUnauthorizedHandler(() => {
+      logout();
+      if (window.location.pathname !== '/login') {
+        window.location.replace('/login');
+      }
+    });
+  }, [logout]);
+  return null;
+}
+
 function AppRoutes() {
   return (
     <BrowserRouter>
+      <UnauthorizedRedirect />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />

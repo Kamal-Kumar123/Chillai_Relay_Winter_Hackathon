@@ -69,7 +69,7 @@ export default function Requests() {
                 </div>
                 <div className="text-right text-xs text-gray-500">
                   {formatDate(req.created_at)}
-                  {showCreate && req.status === 'draft' && (
+                  {showCreate && (req.status === 'draft' || req.status === 'pending_confirmation') && (
                     <button
                       className="block mt-2 btn-success text-xs"
                       onClick={() => confirmMutation.mutate(req.request_id)}

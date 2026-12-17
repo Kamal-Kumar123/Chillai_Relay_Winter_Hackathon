@@ -26,6 +26,10 @@ def get_llm_provider() -> BaseLLMProvider:
         settings.validate_cloud_llm("bedrock")
         from app.ai.providers.bedrock_provider import BedrockProvider
         _provider_instance = BedrockProvider()
+    elif provider_name == "groq":
+        settings.validate_cloud_llm("groq")
+        from app.ai.providers.groq_provider import GroqProvider
+        _provider_instance = GroqProvider()
     else:
         raise ValueError(f"Unknown LLM provider: {provider_name}")
 
