@@ -97,6 +97,71 @@ class ApiClient {
     return this.request<T>(path, { ...options, method: 'PATCH', body: body ? JSON.stringify(body) : undefined });
   }
 
+  delete<T>(path: string, options?: ApiOptions) {
+    return this.request<T>(path, { ...options, method: 'DELETE' });
+  }
+
+  /**
+   * SSE chat stream for Knowledge. Calls onEvent for each parsed JSON payload.
+   * Payload types: meta | token | done
+   */
+  async streamSse(
+    path: string,
+    body: unknown,
+    onEvent: (event: Record<string, unknown>) => void,
+    options?: ApiOptions,
+  ): Promise<void> {
+    const { userId, ...fetchOptions } = options || {};
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      ...fetchOptions,
+      method: 'POST',
+      headers: this.authHeaders(userId, true),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    if (response.status === 401) {
+      this.handleUnauthorized();
+    }
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: { message: response.statusText } }));
+      throw new ApiError(
+        error?.error?.code || 'UNKNOWN',
+        error?.error?.message || response.statusText,
+        response.status,
+        error?.error?.correlation_id,
+      );
+    }
+
+    if (!response.body) {
+      throw new ApiError('STREAM', 'No response body for SSE stream', 500);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop() || '';
+      for (const part of parts) {
+        const line = part
+          .split('\n')
+          .map((l) => l.trim())
+          .find((l) => l.startsWith('data: '));
+        if (!line) continue;
+        try {
+          onEvent(JSON.parse(line.slice(6)));
+        } catch {
+          /* ignore malformed chunk */
+        }
+      }
+    }
+  }
+
   /** Binary download (knowledge PDFs, etc.). */
   async getBlob(path: string, options?: ApiOptions): Promise<Blob> {
     const { userId, ...fetchOptions } = options || {};

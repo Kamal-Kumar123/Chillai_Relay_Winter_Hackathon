@@ -303,6 +303,21 @@ export const useBenchmark = () =>
 export const useKnowledgeSearch = () =>
   useMutation({ mutationFn: (data: { query: string; top_k?: number }) => api.post('/knowledge/search', data) });
 
+export const useKnowledgeStatus = () =>
+  useQuery({
+    queryKey: ['knowledge-status'],
+    queryFn: () =>
+      api.get<{
+        provider: string;
+        model: string;
+        llm_ok: boolean;
+        detail: string;
+        extractive_fallback: boolean;
+        index_chunks: number;
+      }>('/knowledge/status'),
+    refetchInterval: 60_000,
+  });
+
 export const useKnowledgeDocuments = () =>
   useQuery({
     queryKey: ['knowledge-documents'],
@@ -322,6 +337,7 @@ export const useKnowledgeUpload = () => {
         ok: boolean;
         filename: string;
         chunks_created: number;
+        replaced?: boolean;
         message: string;
         index_chunks: number;
       }>('/knowledge/upload', form);
@@ -329,6 +345,62 @@ export const useKnowledgeUpload = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['knowledge-documents'] }),
   });
 };
+
+export const useKnowledgeDeleteDocument = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (filename: string) =>
+      api.delete<{ ok: boolean; filename: string; message: string }>(
+        `/knowledge/documents/${encodeURIComponent(filename)}`,
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['knowledge-documents'] }),
+  });
+};
+
+export const useKnowledgeSessions = () =>
+  useQuery({
+    queryKey: ['knowledge-sessions'],
+    queryFn: () =>
+      api.get<{
+        sessions: Array<{ id: string; title: string; created_at: string; updated_at: string }>;
+        count: number;
+      }>('/knowledge/sessions'),
+  });
+
+export const useKnowledgeCreateSession = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (title?: string) =>
+      api.post<{ id: string; title: string }>('/knowledge/sessions', { title: title || 'New chat' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['knowledge-sessions'] }),
+  });
+};
+
+export const useKnowledgeDeleteSession = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) => api.delete<{ ok: boolean }>(`/knowledge/sessions/${sessionId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['knowledge-sessions'] }),
+  });
+};
+
+export const useKnowledgeMessages = (sessionId: string | null) =>
+  useQuery({
+    queryKey: ['knowledge-messages', sessionId],
+    enabled: !!sessionId,
+    queryFn: () =>
+      api.get<{
+        session: { id: string; title: string };
+        messages: Array<{
+          id: string;
+          role: string;
+          content: string;
+          citations?: Array<{ source: string; page: number | string; excerpt?: string }>;
+          mode?: string;
+          created_at: string;
+        }>;
+      }>(`/knowledge/sessions/${sessionId}/messages`),
+  });
 
 // AI
 export const useOrchestrate = () =>

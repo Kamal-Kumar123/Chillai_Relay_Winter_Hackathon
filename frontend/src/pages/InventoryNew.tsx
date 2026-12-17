@@ -49,6 +49,10 @@ export default function InventoryNew() {
       alert('Quantity must be at least 1');
       return;
     }
+    if (qty > 100000) {
+      alert('Quantity cannot exceed 100,000 per donation entry.');
+      return;
+    }
     try {
       const created = await createMutation.mutateAsync({
         organisation_id: form.organisation_id,

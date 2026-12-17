@@ -7,6 +7,17 @@ import { riskColor, formatDate } from '../lib/utils';
 
 const LOCATIONS = ['srinagar', 'gulmarg', 'pahalgam', 'anantnag', 'baramulla'];
 
+/** Air temperature level (LOW = cold). Not the same wording as ops "risk". */
+function temperatureLevel(minTemp: unknown): { label: string; className: string } {
+  const t = Number(minTemp);
+  if (!Number.isFinite(t)) return { label: 'N/A', className: 'text-gray-400' };
+  if (t < -15) return { label: 'VERY LOW', className: 'text-critical' };
+  if (t < -10) return { label: 'LOW', className: 'text-orange-500' };
+  if (t < -5) return { label: 'COOL', className: 'text-warning' };
+  if (t < 5) return { label: 'CHILLY', className: 'text-glacier' };
+  return { label: 'MILD', className: 'text-success' };
+}
+
 export default function Weather() {
   const [location, setLocation] = useState('srinagar');
   const { data: weather, isLoading, isFetching } = useWeather(location);
@@ -35,6 +46,7 @@ export default function Weather() {
   const forecast = weather?.forecast?.slice(0, 24) || [];
   const overall = String(risk.overall_risk || 'n/a').toLowerCase();
   const isLive = weather?.mode === 'live' || weather?.source === 'open_meteo';
+  const tempUi = temperatureLevel(risk.min_temperature);
 
   return (
     <div className="space-y-6">
@@ -102,11 +114,12 @@ export default function Weather() {
           <p className="text-xs text-gray-400">Snowfall</p>
         </div>
         <div className="card text-center">
-          <Thermometer className={`w-8 h-8 mx-auto mb-2 ${riskColor(risk.temperature_risk || 'low')}`} />
-          <p className={`text-lg font-bold uppercase ${riskColor(risk.temperature_risk || 'low')}`}>
-            {risk.temperature_risk || 'N/A'}
-          </p>
+          <Thermometer className={`w-8 h-8 mx-auto mb-2 ${tempUi.className}`} />
+          <p className={`text-lg font-bold uppercase ${tempUi.className}`}>{tempUi.label}</p>
           <p className="text-xs text-gray-400">Temperature</p>
+          {risk.min_temperature != null && (
+            <p className="text-[11px] text-gray-500 mt-1">min {risk.min_temperature}°C</p>
+          )}
         </div>
         <div className="card text-center">
           <Wind className={`w-8 h-8 mx-auto mb-2 ${riskColor(risk.wind_risk || 'low')}`} />
