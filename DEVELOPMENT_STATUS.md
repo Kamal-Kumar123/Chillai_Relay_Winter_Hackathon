@@ -1,8 +1,18 @@
 # Chillai Relay — Development Status
 
-**Last Updated:** December 13, 2026
+**Last Updated:** December 17, 2026
 
-## Phase Completion Status
+## Overall
+
+| Area | Status |
+|------|--------|
+| Sections 0–6 product flow | ✅ Complete (local) |
+| Google auth + JWT roles | ✅ Complete |
+| Groq / Bedrock / Ollama switch | ✅ Complete |
+| Live Open-Meteo + demo simulate | ✅ Complete |
+| Live CloudFront / EC2 push of latest polish | ⏳ On demand (local-first) |
+
+## Phase Completion
 
 | Phase | Description | Status |
 |-------|-------------|--------|
@@ -10,70 +20,90 @@
 | Phase 1 | Project Foundation | ✅ Complete |
 | Phase 2 | Database & Business Entities | ✅ Complete |
 | Phase 3 | Core Frontend | ✅ Complete |
-| Phase 4 | Local AI Integration | ✅ Complete |
+| Phase 4 | AI Integration (multi-provider) | ✅ Complete |
 | Phase 5 | Kit Allocation | ✅ Complete |
 | Phase 6 | Distributed System Reliability | ✅ Complete |
 | Phase 7 | Weather & Replanning | ✅ Complete |
-| Phase 8 | AI Enhancements | ✅ Complete |
+| Phase 8 | AI Enhancements (explain, RAG, agent tools) | ✅ Complete |
 | Phase 9 | Analytics & UI Polish | ✅ Complete |
-| Phase 10 | AWS Deployment Readiness | ✅ Complete |
+| Phase 10 | AWS Deployment Readiness (SAM + EC2 path) | ✅ Complete |
 | Phase 11 | Final Testing & Documentation | ✅ Complete |
 
-## Feature Status
+## Feature Status (flow sections)
 
-### P0 — Mandatory
-- [x] Inventory management (CRUD, validation, invariants)
-- [x] NGO relief request management
-- [x] Local LLM extraction (Ollama + Qwen3 8B)
-- [x] Human confirmation workflow
-- [x] Complete winter kit optimization
-- [x] Deterministic allocation validation
-- [x] Atomic reservations (DynamoDB TransactWriteItems)
-- [x] Concurrent volunteer claims (conditional updates)
-- [x] Delivery lifecycle (7 states + transitions)
-- [x] Weather-aware replanning
-- [x] Frontend-backend integration
-- [x] AWS deployment readiness (SAM template)
+### 0 — Auth
+- [x] Google Sign-in + JWT sessions
+- [x] Roles: Collection Centre, NGO, Coordinator, Volunteer
+- [x] Coordinator bootstrap emails + Settings approval requests
+- [x] Profile display-name update
 
-### P1 — Competitive Enhancements
-- [x] Agentic AI orchestration (tool-based)
-- [x] Lightweight RAG (BM25 + PyPDF)
-- [x] CP-SAT vs Greedy comparison
-- [x] Explainable allocation (AI + deterministic fallback)
-- [x] Notifications (local repository)
-- [x] Impact analytics with Recharts
-- [x] Cognito configuration (SAM template)
-- [x] EventBridge weather automation (SAM template)
+### 1 — Collection Centre / Inventory
+- [x] Add / edit / withdraw stock
+- [x] Centre / location stock + map
+- [x] Donor receipt share (email / SMS helpers)
 
-### P2 — Optional
-- [ ] Advanced map features
+### 2 — NGO AI + Knowledge
+- [x] Multilingual extract (AI + keyword fallback badge)
+- [x] Destination / deadline save; confirm → coordinator notify
+- [x] Cancel request; centres destination pick; Knowledge tip
+- [x] Knowledge upload / search (BM25 RAG + inline cites)
+
+### 3 — Coordinator Planner
+- [x] Live weather risk (HIGH/LOW/…) + Refresh live
+- [x] Generate plan CP-SAT / greedy; allocation line items
+- [x] Explain (weather-aware); Approve reserve + assignments
+- [x] NGO assignment notification; Reject → regenerate
+
+### 4 — Volunteer Delivery
+- [x] Open board → Claim (NGO notify) → Pickup → Deliver
+- [x] NGO Confirm receipt → delivered counts
+- [x] Report disruption → release stock + coord notify + replan proposal
+- [x] Coordinator Assign Driver; cancel ownership rules
+
+### 5 — Weather Replanning
+- [x] Generate / approve / reject proposals
+- [x] Approve cancels open/claimed + releases inventory
+- [x] Disruption auto-creates proposal; high-risk UI CTA
+- [x] Simulate = demo-only; normal path = Open-Meteo
+
+### 6 — Supporting
+- [x] Dashboard (live totals from DB)
+- [x] Assignments track
+- [x] Analytics + greedy vs CP-SAT benchmark
+- [x] Notifications (event-driven; empty = no events yet)
+- [x] Settings (profile + coordinator access + live AI/weather status)
+- [x] Kits feasibility UI
+
+### P2 — Optional (not required)
+- [ ] Advanced map features beyond centres map
 - [ ] Exportable reports
-- [ ] Additional language support
+- [ ] Extra languages beyond HI/EN/Hinglish extraction
 - [ ] Advanced scheduling
 
-## Test Results
+## Real vs demo knobs
 
-### Tests: 91+ passed (unit + integration + pipeline)
-- Unit: inventory, compatibility, greedy, CP-SAT, risk, weather, kits, extraction, transitions, cloud LLM block
-- Integration: inventory ops, requests, allocation, concurrent claim, idempotency, weather, API smoke
-- Pipeline: allocate → approve → claim → pickup → deliver → confirm
-- Gap fixes: replanning inventory release, RAG guidance tool, disruption release
+| Component | Default behaviour |
+|-----------|-------------------|
+| Inventory / requests / plans / deliveries | Real DynamoDB writes |
+| Dashboard / analytics / notifications | Computed / event-driven from DB |
+| Weather | Live Open-Meteo; **Simulate** is labeled demo |
+| LLM | Groq when key + `ALLOW_CLOUD_LLM`; else fallbacks / Ollama / Bedrock |
+| Orgs / RAG corpus | Seeded fictional orgs + demo knowledge files |
+| DynamoDB | Local `:8001` in development |
 
 ## Known Limitations
 
-1. **Docker Desktop Required**: DynamoDB Local needs Docker Desktop running
-2. **Ollama Optional for AI**: Without Ollama, extraction/RAG answers use deterministic fallbacks
-3. **OR-Tools Native**: CP-SAT requires native dependencies (may need specific platform build)
-4. **Development Auth Only**: JWT/Cognito auth not active in local dev mode
-5. **No Real NGO Data**: All organisations are fictional demo entities
-6. **P2 optional**: advanced maps, exportable reports, extra languages (not required)
+1. DynamoDB Local needs Docker  
+2. Empty `GROQ_API_KEY` → AI uses keyword / deterministic fallbacks  
+3. Bedrock requires AWS quota + `LLM_PROVIDER=bedrock`  
+4. `DEV_AUTH_ENABLED` still allows test/dev login headers locally  
+5. SNS / Cognito appear in SAM docs; app runtime uses Google JWT + local notifications  
+6. Organisations are fictional demo entities  
 
 ## AI Tools Used
 
-- **Cursor IDE** with Claude AI for development assistance
-- **Ollama** (qwen3:8b) for local LLM inference
-- No OpenAI, Gemini, Groq, or other paid APIs used
+See [docs/AI_TOOLS_USED.md](docs/AI_TOOLS_USED.md).
 
 ## Third-Party Libraries
 
-See `backend/requirements.txt` and `frontend/package.json` for complete dependency lists.
+See `backend/requirements.txt` and `frontend/package.json`.

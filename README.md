@@ -1,8 +1,8 @@
-# ❄️ Chillai Relay — Intelligent Winter Relief Orchestration System
+# Chillai Relay — Intelligent Winter Relief Orchestration System
 
 > **Every donation matters. Every hour of cold matters more.**
 
-An AI-powered humanitarian logistics platform that connects donation centres, NGOs, shelters, volunteers, and relief coordinators to optimise winter supply distribution in Kashmir, India.
+An AI-powered humanitarian logistics platform that connects collection centres, NGOs, shelters, volunteers, and relief coordinators to optimise winter supply distribution in Kashmir, India.
 
 **Team:** Code Warriors  
 **Competition:** Winter Hacks 2026 × AWS Builder Center  
@@ -10,146 +10,178 @@ An AI-powered humanitarian logistics platform that connects donation centres, NG
 
 ---
 
-## 🎯 Problem Statement
+## Problem Statement
 
-During **Chillai Kalan** (the harshest 40 days of winter in Kashmir), temperatures drop below -10°C. Thousands of families need blankets, jackets, and winter essentials. But traditional relief distribution is:
-- **Fragmented** — Donations scattered across centres with no unified view
-- **Weather-disrupted** — Severe snowfall blocks roads during peak need
-- **Inequitable** — Without coordination, some areas get duplicates while others get nothing
+During **Chillai Kalan** (the harshest 40 days of winter in Kashmir), temperatures drop below -10°C. Traditional relief distribution is fragmented, weather-disrupted, and often inequitable.
 
-## 💡 Four Core Innovations
+## Four Core Innovations
 
 | Innovation | Description |
 |---|---|
-| 🧠 **AI Needs Extraction** | Multilingual NLP (Hindi/English/Hinglish) to extract structured relief requirements |
-| 📦 **Winter Kit Optimization** | CP-SAT optimizer assembles complete compatible winter kits prioritizing vulnerable populations |
-| 🔒 **Atomic Transactions** | DynamoDB TransactWriteItems ensures zero duplicate reservations or partial mutations |
-| 🌨️ **Weather-Aware Replanning** | Real-time weather intelligence triggers dynamic replanning with coordinator approval |
+| **AI Needs Extraction** | Multilingual NLP (Hindi / English / Hinglish) → structured relief requirements |
+| **Winter Kit Optimization** | CP-SAT (+ greedy fallback) assembles complete compatible kits |
+| **Atomic Transactions** | DynamoDB `TransactWriteItems` — no duplicate reservations or partial mutations |
+| **Weather-Aware Replanning** | Live Open-Meteo risk (+ demo simulate) triggers coordinator-approved replans |
 
-## 🏗️ Architecture
+## End-to-End Flow
+
+1. **Collection Centre** adds stock → DynamoDB inventory  
+2. **NGO** AI-extracts / confirms a request  
+3. **Coordinator** checks weather → generates CP-SAT/greedy plan → Approves (reserve + assignments)  
+4. **Volunteer** claims → pickup → deliver  
+5. **NGO** confirms receipt → delivered counts rise  
+6. Disruption / severe weather → **Replanning** cancels at-risk runs & releases stock  
+7. **Dashboard / Analytics / Notifications** update from live operational data  
+
+## Architecture
 
 ```
-React + TypeScript ──HTTP──▸ FastAPI + Uvicorn
-                              ├── Pydantic Validation
-                              ├── Inventory Service
-                              ├── Relief Request Service
-                              ├── Allocation Engine (Greedy + CP-SAT)
-                              ├── Reservation Service (DynamoDB Transactions)
-                              ├── Weather Service (Open-Meteo + Fixtures)
-                              ├── AI Layer (Ollama + Qwen3 8B)
-                              ├── RAG Pipeline (BM25 + PyPDF)
-                              └── DynamoDB Local
+Browser (React)
+   │
+   ├─ local: Vite :5173
+   └─ hosted: CloudFront (UI) → CloudFront (API)
+                    │
+                    ▼
+            EC2 FastAPI :8000
+                    │
+     ┌──────────────┼──────────────┐
+     ▼              ▼              ▼
+DynamoDB Local   LLM provider   Open-Meteo
+  (:8001)      (Groq | Bedrock |  (live weather)
+                Ollama)           + fixture simulate
 ```
 
-## 🛠️ Tech Stack
+**Auth:** Google Sign-in + JWT sessions (4 roles: Collection Centre, NGO, Coordinator, Volunteer)  
+**AI:** Requirement extraction · allocation explanation · knowledge RAG (BM25)  
+**Future AI:** Amazon Bedrock (`LLM_PROVIDER=bedrock`) when quota allows  
 
-**Frontend:** React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, Zustand, Recharts, Leaflet  
-**Backend:** Python 3.11, FastAPI, Pydantic V2, Boto3  
-**AI:** Ollama (Qwen3 8B), BM25 RAG, Strands Agents SDK  
-**Optimization:** Google OR-Tools CP-SAT  
-**Database:** DynamoDB Local (Docker) → DynamoDB (Production)  
-**Weather:** Open-Meteo API + Local Fixtures  
-**AWS:** Lambda, API Gateway, Bedrock, Cognito, S3, EventBridge, SNS, SAM
+## Tech Stack
 
-## 📋 Prerequisites
+| Layer | Stack |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Tailwind, TanStack Query, Zustand, Recharts, Leaflet |
+| Backend | Python 3.11, FastAPI, Pydantic V2, Boto3, Uvicorn |
+| AI | Provider switch: **Groq** (demo/cloud), **Bedrock** (AWS), **Ollama** (offline) |
+| RAG | BM25 + PDF/TXT/MD upload |
+| Optimiser | Google OR-Tools CP-SAT + greedy |
+| Data | DynamoDB Local → DynamoDB (prod path) |
+| Weather | Open-Meteo (live) + labeled demo simulate |
+| Auth | Google OAuth + JWT |
+
+## Prerequisites
 
 - Python 3.11+
 - Node.js 18+
-- Docker
-- Ollama (with qwen3:8b model)
-- Git
+- Docker (DynamoDB Local)
+- Google OAuth client ID (for Sign-in)
+- Optional: Groq API key (for live AI) **or** Ollama `qwen3:8b` **or** Bedrock access
 
-## 🚀 Quick Start
+## Quick Start
 
-### 1. Clone & Setup
+### 1. Clone
 ```bash
 cd Chillai_Relay_Winter_Hacks
 ```
 
-### 2. Start DynamoDB Local
+### 2. DynamoDB Local
 ```bash
 docker-compose up -d
 ```
 
-### 3. Backend Setup
+### 3. Backend
 ```bash
 cd backend
 cp .env.example .env
+# Set GOOGLE_CLIENT_ID, and for AI: GROQ_API_KEY (+ ALLOW_CLOUD_LLM=true)
+# Or: LLM_PROVIDER=ollama and run ollama locally
 pip install -r requirements.txt
-```
-
-### 4. Seed Demo Data
-```bash
-cd ..
-python scripts/seed_demo_data.py
-```
-
-### 5. Build RAG Index
-```bash
-python scripts/build_rag_index.py
-```
-
-### 6. Start Backend
-```bash
-cd backend
 uvicorn app.main:app --reload --port 8000
 ```
 
-### 7. Frontend Setup
+Orgs are seeded on startup. Optional extra demo stock:
+```bash
+python scripts/seed_demo_data.py
+python scripts/build_rag_index.py
+```
+
+### 4. Frontend
 ```bash
 cd frontend
+# Set VITE_GOOGLE_CLIENT_ID and VITE_API_BASE_URL if needed
 npm install
 npm run dev
 ```
 
-### 8. Ollama (Optional for AI features)
-```bash
-ollama pull qwen3:8b
-ollama serve
-```
-
 ### Access
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:8000
-- API Docs: http://localhost:8000/docs
-- DynamoDB Local: http://localhost:8001
+- Frontend: http://localhost:5173  
+- API: http://localhost:8000  
+- OpenAPI: http://localhost:8000/docs  
+- DynamoDB Local: http://localhost:8001  
 
-## 🧪 Running Tests
+## Roles & Key Screens
+
+| Role | Main screens |
+|---|---|
+| Collection Centre | Inventory, Kits, Dashboard |
+| NGO | Requests (AI extract), Assignments (confirm receipt), Knowledge, Kits |
+| Coordinator | Weather, Planner, Assignments (assign driver), Replanning, Analytics, Knowledge, Kits |
+| Volunteer | Volunteer board (claim → pickup → deliver / disrupt) |
+
+**Supporting:** Dashboard · Notifications · Settings (profile + coordinator access requests)
+
+## Configuration (LLM / Weather)
+
+See `backend/.env.example`:
+
+| Variable | Typical demo value |
+|---|---|
+| `LLM_PROVIDER` | `groq` (or `bedrock` / `ollama`) |
+| `LLM_MODEL` | `openai/gpt-oss-120b` (Groq) or `amazon.nova-micro-v1:0` (Bedrock) |
+| `ALLOW_CLOUD_LLM` | `true` for Groq/Bedrock |
+| `WEATHER_PROVIDER` | `open_meteo` (live); `fixture` for offline |
+| `DEMO_MODE` | `true` enables Weather **Simulate** (demo-only) |
+| `AUTH_PROVIDER` | `google` |
+
+Without a working LLM, extraction / explain / RAG answers use **deterministic fallbacks** (still usable for demos).
+
+## Tests
 
 ```bash
 cd backend
 python -m pytest tests/unit/ -v
+python -m pytest tests/integration/ -v
 python scripts/test_concurrency.py
 python scripts/benchmark_allocator.py
 ```
 
-## 🔐 Security
+## Security Notes
 
-- Role-based authorization (Coordinator, NGO, Donor, Volunteer)
-- DynamoDB conditional writes + optimistic concurrency
-- Input validation via Pydantic V2
-- Cloud LLM blocked in development mode
-- No OpenAI/paid APIs used in development
+- Role-based authorization on API routes (not UI-only)
+- DynamoDB conditional writes + optimistic concurrency (claims, reservations)
+- Pydantic validation on inputs
+- Cloud LLM gated by `ALLOW_CLOUD_LLM`
+- Weather **Simulate** is demo-only and labeled in the UI
 
-## 📊 API Documentation
+## Docs
 
-Full OpenAPI docs at http://localhost:8000/docs when running locally.
+| Doc | Content |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture |
+| [docs/AI_ARCHITECTURE.md](docs/AI_ARCHITECTURE.md) | LLM providers, extraction, RAG |
+| [docs/AI_TOOLS_USED.md](docs/AI_TOOLS_USED.md) | Tools used in development & runtime |
+| [docs/API.md](docs/API.md) | Endpoint map |
+| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | Judge demo sequence |
+| [docs/AWS_DEPLOYMENT.md](docs/AWS_DEPLOYMENT.md) | AWS / SAM notes |
+| [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) | Feature completion status |
 
-Key endpoints:
-- `POST /api/v1/requests/extract` — AI multilingual extraction
-- `POST /api/v1/allocations/generate` — Generate allocation plan
-- `POST /api/v1/allocations/{id}/approve` — Atomic approval with transactions
-- `POST /api/v1/assignments/{id}/claim` — Concurrency-safe volunteer claims
-- `GET /api/v1/weather/{location}` — Weather intelligence
-- `POST /api/v1/replanning/generate` — Weather-aware replanning
-
-## 📄 License
+## License
 
 MIT — Team Code Warriors, Winter Hacks 2026
 
-## ⚠️ Disclaimers
+## Disclaimers
 
-- All organisations are **fictional** demonstration entities
-- Weather thresholds are **demonstration values**, not scientifically validated
-- Priority scoring formula is a **prototype** requiring humanitarian validation
-- No actual NGO partnerships claimed
+- Seed organisations are **fictional** demonstration entities  
+- Weather risk thresholds are **prototype** values  
+- Priority scoring is a **demo formula**, not a validated humanitarian standard  
+- No real NGO partnership is claimed  
+- “Simulate weather” is an intentional **demo control**; normal forecasts use live Open-Meteo  

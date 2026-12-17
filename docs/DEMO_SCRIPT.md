@@ -1,50 +1,46 @@
-# Demo Script (3 minutes)
+# Demo Script (~3–4 minutes)
 
 ## Setup (pre-demo)
-1. DynamoDB Local running
-2. Backend running (`uvicorn app.main:app`)
+1. DynamoDB Local running (`docker-compose up -d`)
+2. Backend running (`uvicorn app.main:app --port 8000`)
 3. Frontend running (`npm run dev`)
-4. Demo data seeded
-5. Ollama running with qwen3:8b (optional)
+4. `.env`: `WEATHER_PROVIDER=open_meteo`, `LLM_PROVIDER=groq` + valid `GROQ_API_KEY` (or Bedrock/Ollama)
+5. Google OAuth client configured (`GOOGLE_CLIENT_ID` / `VITE_GOOGLE_CLIENT_ID`)
 
-## Demo Flow
+## Recommended sequence
 
-### 0:00 — Landing Page (15s)
-- Show landing page with 4 innovations
-- Click "Enter Dashboard"
+### 0:00 — Landing (15s)
+- Four innovations → Enter Dashboard → Google Sign-in
 
-### 0:15 — Login as Coordinator (10s)
-- Select "Relief Coordinator" role
-- Dashboard loads with live metrics
+### 0:20 — Collection Centre stock (25s)
+- Role: Collection Centre → Inventory → Add donation  
+- Show Dashboard Available / Donations rise
 
-### 0:25 — Dashboard Overview (20s)
-- Point out inventory, requests, weather risk
-- Show recent activity
+### 0:45 — NGO AI request (45s)
+- Role: NGO → Requests → New  
+- Paste Hinglish needs → **Extract** (show AI badge)  
+- Destination from centres list → Submit → Confirm  
+- Optional: Knowledge tip / Knowledge PDF search
 
-### 0:45 — AI Extraction (45s)
-- Navigate to Requests → New
-- Type: "Bhai, yahan 5 bachon ke liye jackets chahiye aur 3 elderly logon ke liye blankets"
-- Click Extract → Show AI-extracted structured data
-- Point out missing size field
-- Edit and confirm
+### 1:30 — Coordinator plan (50s)
+- Weather: live Open-Meteo risk for Srinagar / Gulmarg  
+- Planner → CP-SAT **Generate** → allocation lines → **Explain** → **Approve**  
+- Note NGO notification for new assignment
 
-### 1:30 — Allocation Planning (45s)
-- Navigate to Planner
-- Click "Generate Plan" (CP-SAT)
-- Show allocations, shortages, metrics
-- Click "Explain" for AI explanation
-- Approve the plan → Show atomic transaction
+### 2:20 — Volunteer delivery (40s)
+- Volunteer → Claim → Confirm Pickup → Mark Delivered  
+- NGO → Assignments → **Confirm Receipt**
 
-### 2:15 — Volunteer Claim (20s)
-- Switch to Volunteer role
-- Claim an assignment
-- Show concurrency protection
+### 3:00 — Weather disruption (30s)
+- Weather → **Severe Snowfall** (demo-only) → Replanning → Generate → Approve  
+- Or: Volunteer **Report Disruption** (auto proposal)  
+- Show stock released; Dashboard / Analytics update
 
-### 2:35 — Weather Replanning (25s)
-- Switch back to Coordinator
-- Simulate "Severe Snowfall"
-- Generate replanning proposal
-- Show affected assignments
-- Approve replanning
+### 3:30 — Close
+- Analytics benchmark (greedy vs CP-SAT) optional  
+- Settings shows live LLM / weather providers  
 
-### 3:00 — End
+## Talking points
+- Atomic approve + concurrent claim safety  
+- Live weather vs labeled Simulate  
+- Groq now / Bedrock ready when quota allows  

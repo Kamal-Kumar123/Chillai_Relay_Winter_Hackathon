@@ -1,76 +1,91 @@
 # API Documentation
 
-Base URL: `/api/v1`
+Base URL: `/api/v1`  
+Interactive OpenAPI: `http://localhost:8000/docs`
 
-## Endpoints
+## System
+- `GET /health` — Health + LLM / weather / auth provider fields  
+- `GET /health/dependencies` — DynamoDB + LLM dependency checks  
 
-### System
-- `GET /health` — Health check
-- `GET /health/dependencies` — Dependency health
+## Auth
+- `GET /auth/config` — Public auth config (Google client id flag)  
+- `POST /auth/google` — Google credential → JWT session  
+- `POST /auth/dev-login` — Dev login (when `DEV_AUTH_ENABLED`)  
+- `GET /auth/me` — Current user  
+- `PATCH /auth/me` — Update display name  
+- `GET /auth/organisations` — List organisations  
+- `POST /auth/coordinator-request` — Request coordinator role  
+- `GET /auth/coordinator-requests` — Pending requests (coordinator)  
+- `POST /auth/coordinator-requests/{user_id}/approve`  
+- `POST /auth/coordinator-requests/{user_id}/reject`  
 
-### Auth
-- `GET /auth/me` — Current user
-- `POST /auth/dev-login` — Dev login
-- `GET /auth/organisations` — List organisations
+## Inventory
+- `GET /inventory` — List inventory  
+- `POST /inventory` — Create inventory item  
+- `GET /inventory/summary` — Summary  
+- `GET /inventory/{id}` — Get item  
+- `PATCH /inventory/{id}` — Update item  
+- `POST /inventory/{id}/withdraw` — Withdraw  
 
-### Inventory
-- `GET /inventory` — List inventory
-- `POST /inventory` — Create inventory item
-- `GET /inventory/summary` — Inventory summary
-- `GET /inventory/{id}` — Get item
-- `PATCH /inventory/{id}` — Update item
-- `POST /inventory/{id}/withdraw` — Withdraw inventory
+## Requests
+- `POST /requests/extract` — AI multilingual extraction (`extraction_mode`, `provider`)  
+- `POST /requests` — Create request  
+- `GET /requests` — List requests  
+- `GET /requests/{id}` — Get request  
+- `PATCH /requests/{id}` — Update request  
+- `POST /requests/{id}/confirm` — Confirm (notifies coordinator)  
+- `POST /requests/{id}/cancel` — Cancel  
 
-### Requests
-- `POST /requests/extract` — AI extraction
-- `POST /requests` — Create request
-- `GET /requests` — List requests
-- `GET /requests/{id}` — Get request
-- `PATCH /requests/{id}` — Update request
-- `POST /requests/{id}/confirm` — Confirm
-- `POST /requests/{id}/cancel` — Cancel
+## Kits
+- `GET /kits/templates` — Kit templates  
+- `POST /kits/calculate` — Feasibility vs available inventory  
 
-### Kits
-- `GET /kits/templates` — Kit templates
-- `POST /kits/calculate` — Calculate feasibility
+## Allocations
+- `POST /allocations/generate` — Generate plan (CP-SAT / greedy)  
+- `GET /allocations` — List plans  
+- `GET /allocations/{id}` — Get plan  
+- `POST /allocations/{id}/approve` — Atomic approve (reserve + assignments)  
+- `POST /allocations/{id}/reject` — Reject  
+- `POST /allocations/{id}/explain` — AI explanation (uses live weather risk)  
 
-### Allocations
-- `POST /allocations/generate` — Generate plan
-- `GET /allocations` — List plans
-- `GET /allocations/{id}` — Get plan
-- `POST /allocations/{id}/approve` — Atomic approve
-- `POST /allocations/{id}/reject` — Reject
-- `POST /allocations/{id}/explain` — AI explanation
+## Assignments
+- `GET /assignments` — List assignments  
+- `GET /assignments/available-volunteers` — Volunteers for driver assign  
+- `POST /assignments/{id}/assign` — Coordinator assigns volunteer  
+- `POST /assignments/{id}/claim` — Claim (volunteer)  
+- `POST /assignments/{id}/pickup` — Pickup  
+- `POST /assignments/{id}/deliver` — Deliver (notifies NGO)  
+- `POST /assignments/{id}/confirm` — Confirm receipt (NGO / coordinator)  
+- `POST /assignments/{id}/cancel` — Cancel  
+- `POST /assignments/{id}/report-disruption` — Disruption (+ replan proposal)  
 
-### Assignments
-- `GET /assignments` — List assignments
-- `POST /assignments/{id}/claim` — Claim (volunteer)
-- `POST /assignments/{id}/pickup` — Pickup
-- `POST /assignments/{id}/deliver` — Deliver
-- `POST /assignments/{id}/confirm` — Confirm receipt
-- `POST /assignments/{id}/cancel` — Cancel
-- `POST /assignments/{id}/report-disruption` — Report issue
+## Weather
+- `GET /weather/{location}` — Forecast + risk  
+- `POST /weather/refresh` — Force-refresh all locations  
+- `POST /weather/simulate` — Demo-only scenario inject  
 
-### Weather
-- `GET /weather/{location}` — Get forecast
-- `POST /weather/refresh` — Refresh all
-- `POST /weather/simulate` — Simulate scenario
+## Replanning
+- `POST /replanning/generate` — Generate from high/severe weather  
+- `GET /replanning` — List proposals  
+- `GET /replanning/{id}` — Get proposal  
+- `POST /replanning/{id}/approve` — Cancel affected + release stock  
+- `POST /replanning/{id}/reject` — Reject  
 
-### Replanning
-- `POST /replanning/generate` — Generate proposal
-- `GET /replanning` — List proposals
-- `POST /replanning/{id}/approve` — Approve
-- `POST /replanning/{id}/reject` — Reject
+## Knowledge
+- `GET /knowledge/documents` — Indexed documents  
+- `POST /knowledge/search` — RAG search  
+- `POST /knowledge/upload` — Upload PDF/TXT/MD  
+- `GET /knowledge/files/{filename}` — Download source file  
 
-### Knowledge
-- `GET /knowledge/documents` — List documents
-- `POST /knowledge/search` — RAG search
+## AI
+- `POST /ai/orchestrate` — Agent orchestration  
+- `POST /ai/explain` — Explain allocation  
 
-### AI
-- `POST /ai/orchestrate` — Agent orchestration
-- `POST /ai/explain` — Explain allocation
+## Analytics
+- `GET /analytics/overview` — Overview metrics  
+- `GET /analytics/fulfilment` — Fulfilment data  
+- `POST /analytics/benchmark` — Greedy vs CP-SAT  
 
-### Analytics
-- `GET /analytics/overview` — Overview metrics
-- `GET /analytics/fulfilment` — Fulfilment data
-- `POST /analytics/benchmark` — Run benchmark
+## Notifications
+- `GET /notifications` — List (user + organisation inbox)  
+- `PATCH /notifications/{id}/read` — Mark read  

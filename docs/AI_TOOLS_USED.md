@@ -1,23 +1,37 @@
-# AI Tools Used in Development
+# AI Tools Used
 
-## Development AI
-- **Cursor IDE** with Claude AI coding assistant
-- Used for code generation, debugging, and architecture guidance
+## Development assistance
+- **Cursor IDE** with AI coding assistants (architecture, implementation, debugging)
 
-## Application AI
-- **Ollama** — Local LLM runtime
-- **Qwen3 8B** — Language model for extraction, explanation, RAG
-- **rank-bm25** — BM25 retrieval for RAG pipeline
-- **Google OR-Tools CP-SAT** — Constraint satisfaction optimizer
+## Application runtime AI
 
-## NOT Used
-- ❌ OpenAI API (paid)
-- ❌ Google Gemini API
-- ❌ Anthropic Claude API (for the app itself)
-- ❌ GroqCloud API
-- ❌ OpenRouter API
-- ❌ Any fine-tuned or custom-trained models
+| Provider | When | Models / notes |
+|----------|------|----------------|
+| **Groq** | Default cloud demo (`LLM_PROVIDER=groq`) | e.g. `openai/gpt-oss-120b` — extraction, explain, RAG answers |
+| **Amazon Bedrock** | AWS path (`LLM_PROVIDER=bedrock`) | e.g. `amazon.nova-micro-v1:0` — kept for hackathon / future |
+| **Ollama** | Offline / local (`LLM_PROVIDER=ollama`) | e.g. `qwen3:8b` |
 
-## Production (Planned)
-- Amazon Bedrock — Managed LLM inference
-- Uses Converse API for provider-independent access
+Shared:
+- **rank-bm25** — BM25 retrieval for Knowledge RAG  
+- **Google OR-Tools CP-SAT** — allocation optimiser (with greedy fallback)  
+- Custom tool-routing agent for orchestration (`/ai/orchestrate`)  
+
+Fallbacks: if the LLM call fails, extraction / explanation / RAG use **deterministic keyword / template** responses so demos still run.
+
+## Configuration
+
+```env
+LLM_PROVIDER=groq          # or bedrock | ollama
+LLM_MODEL=openai/gpt-oss-120b
+ALLOW_CLOUD_LLM=true       # required for groq / bedrock
+GROQ_API_KEY=...           # when using groq
+```
+
+## Not used as primary app LLM
+- OpenAI ChatGPT API (as the product backend)
+- Google Gemini API
+- Anthropic Claude API (as the product backend)
+
+## Production direction
+- Prefer **Amazon Bedrock** for AWS-native demos when account quota is available  
+- Groq remains a practical cloud LLM for demos while Bedrock quota is pending  

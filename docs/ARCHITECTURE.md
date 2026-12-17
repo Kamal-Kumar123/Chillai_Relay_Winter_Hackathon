@@ -5,9 +5,9 @@
 ```mermaid
 graph TB
     User[User Browser] --> Frontend[React + TypeScript]
-    Frontend --> |HTTP/REST| Backend[FastAPI + Uvicorn]
-    Backend --> DynamoDB[DynamoDB Local]
-    Backend --> Ollama[Ollama + Qwen3 8B]
+    Frontend --> |HTTP/REST JWT| Backend[FastAPI + Uvicorn]
+    Backend --> DynamoDB[DynamoDB Local / DynamoDB]
+    Backend --> LLM[LLM: Groq / Bedrock / Ollama]
     Backend --> Weather[Open-Meteo API]
     Backend --> RAG[BM25 RAG Pipeline]
     
@@ -20,13 +20,15 @@ graph TB
         Backend --> WeatherService[Weather Service]
         Backend --> ReplanService[Replanning Service]
         Backend --> AnalyticsService[Analytics Service]
+        Backend --> KitsService[Kits Service]
+        Backend --> NotifService[Notifications]
     end
     
     subgraph AI Layer
-        Ollama --> Extraction[Needs Extraction]
-        Ollama --> Explanation[Allocation Explanation]
-        Ollama --> Agent[Relief Agent]
-        RAG --> Retrieval[Document Retrieval]
+        LLM --> Extraction[Needs Extraction]
+        LLM --> Explanation[Allocation Explanation]
+        LLM --> Agent[Relief Agent Tools]
+        RAG --> Retrieval[Document Retrieval + Citations]
     end
     
     subgraph Optimization
@@ -35,22 +37,38 @@ graph TB
     end
 ```
 
-## AWS Production Architecture
+## Hosted demo path (typical)
+
+```
+CloudFront (UI) → CloudFront (API) → EC2 FastAPI
+                                         ├── DynamoDB Local (or AWS DynamoDB)
+                                         ├── Groq / Bedrock
+                                         └── Open-Meteo
+```
+
+Auth: **Google Sign-in + JWT** (app). SAM template may also describe Cognito for a future AWS-native path.
+
+## AWS / SAM-oriented production sketch
 
 ```mermaid
 graph TB
-    Browser[User Browser] --> Amplify[AWS Amplify]
-    Amplify --> Cognito[Amazon Cognito]
-    Cognito --> APIGW[API Gateway HTTP API]
-    APIGW --> Lambda[Lambda + FastAPI + Mangum]
-    Lambda --> Bedrock[Amazon Bedrock]
-    Lambda --> DynamoDB[Amazon DynamoDB]
-    Lambda --> S3[Amazon S3]
+    Browser[User Browser] --> CF[CloudFront / Amplify]
+    CF --> APIGW[API Gateway or EC2]
+    APIGW --> App[FastAPI]
+    App --> Bedrock[Amazon Bedrock]
+    App --> DynamoDB[Amazon DynamoDB]
+    App --> S3[Amazon S3]
     
-    EventBridge[EventBridge Scheduler] --> WeatherLambda[Weather Lambda]
-    WeatherLambda --> OpenMeteo[Open-Meteo API]
-    WeatherLambda --> DynamoDB
-    
-    Lambda --> SNS[Amazon SNS]
-    Lambda --> CloudWatch[CloudWatch]
+    EventBridge[EventBridge Scheduler] --> WeatherJob[Weather refresh]
+    WeatherJob --> OpenMeteo[Open-Meteo]
+    WeatherJob --> DynamoDB
 ```
+
+## Roles
+
+| Role | Responsibility |
+|------|----------------|
+| Collection Centre | Accept / manage donated stock |
+| NGO | Submit & confirm relief requests; confirm receipt |
+| Coordinator | Weather, allocate, assign drivers, replan, analytics |
+| Volunteer | Claim / pickup / deliver / report disruption |
