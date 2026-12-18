@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Settings as SettingsIcon, Server, Brain, Shield } from 'lucide-react';
+import { Settings as SettingsIcon, Server, Brain, Shield, Pencil, CheckCircle2 } from 'lucide-react';
 import {
   useHealth,
   useMe,
@@ -24,6 +24,9 @@ export default function Settings() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [displayName, setDisplayName] = useState(user?.display_name || '');
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [profileError, setProfileError] = useState('');
 
   useEffect(() => {
     setDisplayName(me?.display_name || user?.display_name || '');
@@ -32,8 +35,8 @@ export default function Settings() {
   const requestStatus = me?.coordinator_request_status || 'none';
 
   const handleSaveProfile = async () => {
-    setMessage('');
-    setError('');
+    setProfileError('');
+    setProfileSaved(false);
     try {
       const res = await profileMutation.mutateAsync({ display_name: displayName.trim() });
       if (accessToken && user) {
@@ -45,10 +48,19 @@ export default function Settings() {
           accessToken,
         );
       }
-      setMessage('Profile updated.');
+      setDisplayName(res.display_name);
+      setEditingProfile(false);
+      setProfileSaved(true);
+      window.setTimeout(() => setProfileSaved(false), 4000);
     } catch (e: any) {
-      setError(e?.message || 'Could not update profile.');
+      setProfileError(e?.message || 'Could not update profile.');
     }
+  };
+
+  const handleCancelEdit = () => {
+    setDisplayName(me?.display_name || user?.display_name || '');
+    setEditingProfile(false);
+    setProfileError('');
   };
 
   const handleRequest = async () => {
@@ -114,22 +126,63 @@ export default function Settings() {
           <p>
             <span className="text-gray-400">Email:</span> {user?.email}
           </p>
-          <label className="block text-xs text-gray-400">
-            Display name
-            <input
-              className="input-field mt-1 text-sm"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              spellCheck={false}
-            />
-          </label>
-          <button
-            className="btn-primary text-sm"
-            onClick={handleSaveProfile}
-            disabled={profileMutation.isPending || !displayName.trim()}
-          >
-            {profileMutation.isPending ? 'Saving…' : 'Save profile'}
-          </button>
+
+          <div className="pt-1">
+            <p className="text-xs text-gray-400 mb-1">Display name</p>
+            {!editingProfile ? (
+              <div className="flex items-center gap-3 flex-wrap">
+                <p className="text-white font-medium">{displayName || '—'}</p>
+                <button
+                  type="button"
+                  className="btn-secondary text-xs inline-flex items-center gap-1"
+                  onClick={() => {
+                    setProfileSaved(false);
+                    setProfileError('');
+                    setEditingProfile(true);
+                  }}
+                >
+                  <Pencil className="w-3 h-3" />
+                  Edit
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <input
+                  className="input-field text-sm"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  spellCheck={false}
+                  autoFocus
+                />
+                <div className="flex gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    className="btn-primary text-sm"
+                    onClick={handleSaveProfile}
+                    disabled={profileMutation.isPending || !displayName.trim()}
+                  >
+                    {profileMutation.isPending ? 'Saving…' : 'Save profile'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary text-sm"
+                    onClick={handleCancelEdit}
+                    disabled={profileMutation.isPending}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {profileSaved && (
+            <div className="flex items-center gap-2 text-sm text-teal bg-teal/10 border border-teal/30 rounded-lg px-3 py-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              Saved successfully
+            </div>
+          )}
+          {profileError && <p className="text-sm text-critical">{profileError}</p>}
         </div>
       </div>
 
