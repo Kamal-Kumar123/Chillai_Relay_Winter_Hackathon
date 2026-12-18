@@ -71,6 +71,15 @@ class Settings(BaseSettings):
     # Notifications
     NOTIFICATION_PROVIDER: str = "local"
 
+    # Receipt share — EmailJS (server-side) + Fast2SMS (India SMS jugaad)
+    EMAILJS_SERVICE_ID: str = ""
+    EMAILJS_TEMPLATE_ID: str = ""
+    EMAILJS_PUBLIC_KEY: str = ""
+    EMAILJS_PRIVATE_KEY: str = ""  # optional; improves server send
+    FAST2SMS_API_KEY: str = ""
+    RECEIPT_NOTIFY_EMAIL: str = ""  # fallback inbox when phone-only + no SMS key
+
+
     # Auth
     AUTH_PROVIDER: str = "google"  # google | development
     DEV_AUTH_ENABLED: bool = True  # X-User-Id fallback for tests only

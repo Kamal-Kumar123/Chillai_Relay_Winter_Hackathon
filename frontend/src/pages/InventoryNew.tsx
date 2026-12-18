@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { CheckCircle, MapPin, Building2, User, Mail, MessageSquare, Copy } from 'lucide-react';
 import { useCreateInventory, useOrganisations } from '../hooks/useApi';
 import { useAuthStore } from '../stores/authStore';
-import { copyReceiptText, openEmailReceipt, openSmsReceipt } from '../lib/donationReceipt';
+import { copyReceiptText, sendEmailReceipt, sendPhoneReceipt } from '../lib/donationReceipt';
 import type { InventoryItem } from '../types';
 
 const CATEGORIES = ['blanket', 'jacket', 'socks', 'winter_shoes', 'sweater', 'gloves', 'winter_cap'];
@@ -42,6 +42,7 @@ export default function InventoryNew() {
   const [donorEmail, setDonorEmail] = useState('');
   const [donorPhone, setDonorPhone] = useState('');
   const [shareMsg, setShareMsg] = useState('');
+  const [shareBusy, setShareBusy] = useState(false);
 
   useEffect(() => {
     if (isCentre && userOrgId) {
@@ -145,7 +146,14 @@ export default function InventoryNew() {
               <button
                 type="button"
                 className="btn-secondary text-sm"
-                onClick={() => openEmailReceipt(receipt, donorEmail.trim())}
+                disabled={shareBusy}
+                onClick={async () => {
+                  setShareBusy(true);
+                  setShareMsg('');
+                  const res = await sendEmailReceipt(receipt, donorEmail.trim());
+                  setShareMsg(res.message);
+                  setShareBusy(false);
+                }}
               >
                 <Mail className="w-3.5 h-3.5 inline mr-1" />
                 Email receipt
@@ -153,7 +161,18 @@ export default function InventoryNew() {
               <button
                 type="button"
                 className="btn-secondary text-sm"
-                onClick={() => openSmsReceipt(receipt, donorPhone.trim())}
+                disabled={shareBusy}
+                onClick={async () => {
+                  setShareBusy(true);
+                  setShareMsg('');
+                  const res = await sendPhoneReceipt(
+                    receipt,
+                    donorPhone.trim(),
+                    donorEmail.trim(),
+                  );
+                  setShareMsg(res.message);
+                  setShareBusy(false);
+                }}
               >
                 <MessageSquare className="w-3.5 h-3.5 inline mr-1" />
                 SMS / WhatsApp text
@@ -170,9 +189,13 @@ export default function InventoryNew() {
                 Copy text
               </button>
             </div>
-            {shareMsg && <p className="text-xs text-teal">{shareMsg}</p>}
+            {shareMsg && (
+              <p className={`text-xs ${shareMsg.toLowerCase().includes('fail') || shareMsg.toLowerCase().includes('not configured') || shareMsg.toLowerCase().includes('required') || shareMsg.toLowerCase().includes('valid') ? 'text-critical' : 'text-teal'}`}>
+                {shareMsg}
+              </p>
+            )}
             <p className="text-xs text-gray-500">
-              Email/SMS opens the device mail or messages app with the receipt filled in (no paid SMS gateway needed for demo).
+              One-click send: EmailJS (email) + Fast2SMS (phone). No Outlook / Messages app.
             </p>
           </div>
 

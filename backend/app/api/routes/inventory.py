@@ -1,9 +1,10 @@
 """Inventory routes."""
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 
 from app.core.errors import ForbiddenError
 from app.core.security import CurrentUser, get_current_user, require_role
@@ -16,8 +17,16 @@ from app.schemas.inventory import (
     InventoryWithdraw,
 )
 from app.services import inventory as inv_service
+from app.services import receipt_share as receipt_share_service
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
+
+
+class ReceiptShareBody(BaseModel):
+    channel: str = Field(..., description="email | whatsapp_sms")
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    receipt: Dict[str, Any]
 
 
 def _assert_centre_owns_item(user: CurrentUser, item: dict) -> None:
@@ -74,6 +83,20 @@ async def create_inventory(
 async def inventory_summary(user: CurrentUser = Depends(get_current_user)):
     org_id = user.organisation_id if user.role == "collection_centre" else None
     return InventorySummary(**inv_service.get_inventory_summary(organisation_id=org_id))
+
+
+@router.post("/receipt/share")
+async def share_donation_receipt(
+    body: ReceiptShareBody,
+    user: CurrentUser = Depends(require_role("collection_centre", "coordinator")),
+):
+    """One-click receipt delivery (EmailJS / Fast2SMS) — no Outlook or SMS app."""
+    return await receipt_share_service.share_receipt(
+        channel=body.channel,
+        phone=body.phone,
+        email=body.email,
+        receipt=body.receipt,
+    )
 
 
 def _as_inventory_response(item: dict) -> InventoryResponse:
