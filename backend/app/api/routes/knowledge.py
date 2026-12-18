@@ -16,7 +16,13 @@ from app.core.errors import NotFoundError, ValidationError
 from app.core.logging import logger
 from app.core.security import CurrentUser, get_current_user, require_role
 from app.rag import chat_store
-from app.rag.chat import answer_from_context, retrieve_for_question, stream_answer_tokens
+from app.rag.chat import (
+    _GREETING_REPLY,
+    answer_from_context,
+    is_greeting,
+    retrieve_for_question,
+    stream_answer_tokens,
+)
 from app.rag.citations import search_knowledge
 from app.rag.ingestion import delete_document, ingest_document
 from app.rag.retriever import get_retriever
@@ -76,14 +82,16 @@ async def knowledge_status(user: CurrentUser = Depends(get_current_user)):
     except Exception as e:
         detail = str(e)
 
-    retriever = get_retriever()
+    retriever = get_retriever(force_reload=False)
+    if not retriever.is_loaded:
+        retriever.load_index()
     return {
         "provider": provider_name,
         "model": model,
         "llm_ok": llm_ok,
         "detail": detail[:200] if detail else "",
         "extractive_fallback": settings.KNOWLEDGE_EXTRACTIVE_FALLBACK,
-        "index_chunks": len(retriever.chunks) if retriever.is_loaded else 0,
+        "index_chunks": len(retriever.chunks),
     }
 
 
@@ -251,6 +259,30 @@ async def chat(
     chat_store.add_message(session_id, "user", message)
     if is_first:
         chat_store.touch_session_title(session_id, message)
+
+    # Friendly opener — don't run RAG on "hi"/"hello"
+    if is_greeting(message):
+        chat_store.add_message(session_id, "assistant", _GREETING_REPLY, citations=[], mode="greeting")
+        if not body.stream:
+            return {
+                "answer": _GREETING_REPLY,
+                "citations": [],
+                "chunks_searched": 0,
+                "mode": "greeting",
+                "session_id": session_id,
+                "rewritten_query": message,
+            }
+
+        async def greet_gen() -> AsyncIterator[str]:
+            yield _sse({"type": "meta", "rewritten_query": message, "citations": []})
+            yield _sse({"type": "token", "text": _GREETING_REPLY})
+            yield _sse({"type": "done", "mode": "greeting", "citations": [], "chunks_searched": 0})
+
+        return StreamingResponse(
+            greet_gen(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     search_q, results, citations = await retrieve_for_question(
         message, history=history, top_k=body.top_k

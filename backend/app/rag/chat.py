@@ -1,6 +1,7 @@
 """Knowledge chatbot orchestration: rewrite → BM25 → grounded answer / extractive fallback."""
 from __future__ import annotations
 
+import re
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 from app.ai.factory import get_knowledge_llm
@@ -12,6 +13,20 @@ from app.ai.prompts import (
 from app.core.config import settings
 from app.core.logging import logger
 from app.rag.retriever import get_retriever
+
+_GREETING_RE = re.compile(
+    r"^\s*(hi+|hii+|hello|hey|namaste|hola|good\s+(morning|afternoon|evening)|yo+)\s*[!.?]*\s*$",
+    re.IGNORECASE,
+)
+
+_GREETING_REPLY = (
+    "**Hi!** I'm the Chillai Relay knowledge assistant.\n\n"
+    "Ask me about winter relief guidelines — for example:\n"
+    "- Shelter kit contents / blankets\n"
+    "- Minimum standards for winter shelter\n"
+    "- Who to prioritize in extreme cold\n\n"
+    "You can ask in English, Hindi, or Hinglish."
+)
 
 
 def _build_citations(results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -96,12 +111,18 @@ async def rewrite_query(
     return question.strip()
 
 
+def is_greeting(question: str) -> bool:
+    return bool(_GREETING_RE.match((question or "").strip()))
+
+
 async def retrieve_for_question(
     question: str,
     history: Optional[List[Dict[str, str]]] = None,
     top_k: Optional[int] = None,
 ) -> Tuple[str, List[Dict[str, Any]], List[Dict[str, Any]]]:
     history = history or []
+    if is_greeting(question):
+        return question.strip(), [], []
     search_q = await rewrite_query(question, history)
     k = top_k or settings.RAG_TOP_K
     results = get_retriever().retrieve(search_q, top_k=k)

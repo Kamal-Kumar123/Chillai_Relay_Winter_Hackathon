@@ -58,9 +58,13 @@ class BM25Retriever:
         scored_chunks = list(zip(scores, self.chunks))
         scored_chunks.sort(key=lambda x: x[0], reverse=True)
 
-        # BM25Okapi can return negative scores on small corpora — still return top_k
+        # Drop near-zero / negative hits so greetings & off-topic queries
+        # do not feed unrelated passages into the LLM.
+        min_score = 0.15
         results = []
         for score, chunk in scored_chunks[:top_k]:
+            if float(score) < min_score:
+                continue
             results.append({
                 **chunk,
                 "relevance_score": float(score),
