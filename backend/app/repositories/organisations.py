@@ -54,3 +54,11 @@ def get_organisation(org_id: str) -> Dict[str, Any]:
 def list_organisations() -> List[Dict[str, Any]]:
     resp = _table().scan()
     return [_deserialize_value(i) for i in resp.get("Items", [])]
+
+
+def update_organisation(org_id: str, updates: Dict[str, Any]) -> Dict[str, Any]:
+    """Merge fields onto an existing organisation (full put)."""
+    current = get_organisation(org_id)
+    merged = {**current, **updates, "organisation_id": org_id}
+    _table().put_item(Item=_serialize_value(merged))
+    return _deserialize_value(merged)

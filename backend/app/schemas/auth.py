@@ -36,6 +36,7 @@ class OrganisationResponse(BaseModel):
     location_name: str = ""
     verified: bool = False
     created_at: str = ""
+    hub_organisation_id: Optional[str] = None
 
 
 class OrganisationListResponse(BaseModel):

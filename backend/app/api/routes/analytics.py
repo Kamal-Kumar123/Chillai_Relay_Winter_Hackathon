@@ -12,7 +12,11 @@ router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 @router.get("/overview", response_model=OverviewMetrics)
 async def get_overview(user: CurrentUser = Depends(get_current_user)):
-    return OverviewMetrics(**analytics_service.get_overview())
+    # Collection centres / NGOs only see their own stock totals — not the whole network
+    org_scope = None
+    if user.role in ("collection_centre", "ngo"):
+        org_scope = user.organisation_id
+    return OverviewMetrics(**analytics_service.get_overview(organisation_id=org_scope))
 
 
 @router.get("/fulfilment", response_model=FulfilmentResponse)

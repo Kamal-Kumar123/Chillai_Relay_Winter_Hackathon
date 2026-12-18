@@ -91,7 +91,13 @@ def _resolve_organisation_id(
     prior = (existing or {}).get("organisation_id") or ""
     shared = _SHARED_ROLE_ORGS.get(role)
     if prior and prior != shared:
-        return prior
+        try:
+            org = org_repo.get_organisation(prior)
+            # Keep only if org type matches this login role (fixes NGO→centre stuck on org-ngo-1)
+            if org.get("type") == role:
+                return prior
+        except NotFoundError:
+            pass
 
     return _ensure_personal_organisation(
         role=role,
@@ -131,6 +137,28 @@ def _resolve_login_role(
 
 class UpdateProfileRequest(BaseModel):
     display_name: Optional[str] = None
+
+
+class SetCentreHubRequest(BaseModel):
+    """Pick a seeded Kashmir collection hub; copies place + coords onto the centre's org."""
+
+    hub_organisation_id: str
+
+
+def _google_sub_from_user_id(user_id: str) -> str:
+    if user_id.startswith("google:"):
+        return user_id.split(":", 1)[1]
+    return user_id
+
+
+def _reissue_token(user: CurrentUser, *, organisation_id: str, display_name: str) -> str:
+    return google_auth_service.create_session_token(
+        google_sub=_google_sub_from_user_id(user.user_id),
+        email=user.email,
+        display_name=display_name,
+        role=user.role,
+        organisation_id=organisation_id,
+    )
 
 
 @router.get("/me", response_model=UserResponse)
@@ -179,6 +207,104 @@ async def update_me(
         display_name=saved.get("display_name") or name,
         email=user.email,
         coordinator_request_status=saved.get("coordinator_request_status", "none"),
+    )
+
+
+@router.patch("/me/centre-hub", response_model=UserResponse)
+async def set_centre_hub(
+    body: SetCentreHubRequest,
+    user: CurrentUser = Depends(get_current_user),
+):
+    """Collection centre picks Srinagar / Sonamarg / … hub → location + map pin."""
+    if user.role != "collection_centre":
+        raise ForbiddenError("Only collection centres can set a hub location.")
+
+    hub_id = (body.hub_organisation_id or "").strip()
+    if not hub_id:
+        raise ValidationError("hub_organisation_id is required.")
+
+    try:
+        hub = org_repo.get_organisation(hub_id)
+    except NotFoundError as e:
+        raise ValidationError(f"Unknown hub: {hub_id}") from e
+
+    if hub.get("type") != "collection_centre":
+        raise ValidationError("Pick a collection centre hub (not NGO / other).")
+    if not hub.get("location_name"):
+        raise ValidationError("That hub has no location_name.")
+    lat, lng = hub.get("latitude"), hub.get("longitude")
+    if lat is None or lng is None or (lat == 0 and lng == 0):
+        raise ValidationError("That hub has no map coordinates.")
+
+    stored = users_repo.get_user(user.user_id) or {
+        "user_id": user.user_id,
+        "role": user.role,
+        "organisation_id": user.organisation_id,
+        "email": user.email,
+        "display_name": user.display_name,
+    }
+    display_name = (stored.get("display_name") or user.display_name or "").strip() or user.email
+
+    # Prefer a personal centre org (never stay stuck on org-ngo-1 / shared hubs)
+    org_id = stored.get("organisation_id") or user.organisation_id
+    use_personal = True
+    try:
+        current_org = org_repo.get_organisation(org_id)
+        if current_org.get("type") != "collection_centre" or org_id in _SHARED_ROLE_ORGS.values():
+            use_personal = True
+            org_id = None
+        elif str(org_id).startswith("org-centre-") and org_id in {
+            "org-centre-srinagar",
+            "org-centre-sonamarg",
+            "org-centre-anantnag",
+            "org-centre-baramulla",
+            "org-centre-1",
+        }:
+            # Don't overwrite shared seeded hubs — clone onto personal org
+            use_personal = True
+            org_id = None
+        else:
+            use_personal = False
+    except NotFoundError:
+        org_id = None
+
+    if use_personal or not org_id:
+        org_id = _ensure_personal_organisation(
+            role="collection_centre",
+            google_sub=_google_sub_from_user_id(user.user_id),
+            display_name=display_name,
+            email=user.email,
+        )
+
+    org_repo.update_organisation(
+        org_id,
+        {
+            "name": f"{display_name} — {hub.get('name')}",
+            "type": "collection_centre",
+            "location_name": hub.get("location_name"),
+            "latitude": float(hub.get("latitude") or 0),
+            "longitude": float(hub.get("longitude") or 0),
+            "hub_organisation_id": hub_id,
+            "verified": True,
+        },
+    )
+
+    stored["organisation_id"] = org_id
+    stored["role"] = "collection_centre"
+    stored["display_name"] = display_name
+    stored["email"] = stored.get("email") or user.email
+    users_repo.upsert_user(stored)
+
+    token = _reissue_token(user, organisation_id=org_id, display_name=display_name)
+    return UserResponse(
+        user_id=user.user_id,
+        role="collection_centre",
+        organisation_id=org_id,
+        display_name=display_name,
+        email=user.email,
+        access_token=token,
+        token_type="Bearer",
+        coordinator_request_status=stored.get("coordinator_request_status", "none"),
     )
 
 
@@ -358,8 +484,15 @@ async def reject_coordinator_request(
 @router.get("/organisations", response_model=OrganisationListResponse, tags=["organisations"])
 async def list_organisations(user: CurrentUser = Depends(get_current_user)):
     orgs = org_repo.list_organisations()
-    # Collection centres only see their own org record (no peer centre directory)
+    # Centres need the full Kashmir hub map (lat/lng). Inventory create still
+    # hard-locks to the caller's own organisation_id on the API + UI.
     if user.role == "collection_centre":
-        orgs = [o for o in orgs if o.get("organisation_id") == user.organisation_id]
+        orgs = [
+            o
+            for o in orgs
+            if o.get("type") == "collection_centre"
+            or str(o.get("organisation_id") or "").startswith("org-centre")
+            or o.get("organisation_id") == user.organisation_id
+        ]
     items = [OrganisationResponse(**o) for o in orgs]
     return OrganisationListResponse(items=items, count=len(items))

@@ -18,6 +18,10 @@ export default function Dashboard() {
 
   const o = overview || ({} as any);
   const risk = weather?.risk_indicators?.overall_risk || 'unknown';
+  // Collection centre dashboard = own org stock only (not other accounts' donations)
+  const isCentre = user?.role === 'collection_centre';
+  const requestItems = isCentre ? [] : requests?.items || [];
+  const assignmentItems = isCentre ? [] : assignments?.items || [];
 
   return (
     <div className="space-y-6">
@@ -32,7 +36,7 @@ export default function Dashboard() {
         <StatCard title="Available Resources" value={o.available_resources || 0} icon={Package} color="text-glacier" />
         <StatCard
           title="Confirmed Requests"
-          value={requests?.items?.filter((r: any) => r.status === 'confirmed').length || 0}
+          value={requestItems.filter((r: any) => r.status === 'confirmed').length}
           icon={FileText}
           color="text-warning"
         />
@@ -68,11 +72,14 @@ export default function Dashboard() {
             <h3 className="font-semibold flex items-center gap-2">
               <FileText className="w-4 h-4 text-glacier" /> Recent Requests
             </h3>
-            <Link to="/requests" className="text-xs text-glacier hover:underline">
-              View all
+            <Link
+              to="/requests"
+              className="text-xs text-glacier hover:underline font-medium"
+            >
+              View all →
             </Link>
           </div>
-          {requests?.items?.slice(0, 5).map((r: any) => (
+          {requestItems.slice(0, 5).map((r: any) => (
             <div
               key={r.request_id}
               className="flex items-center justify-between py-2 border-b border-gray-700/50 last:border-0"
@@ -101,12 +108,15 @@ export default function Dashboard() {
             <h3 className="font-semibold flex items-center gap-2">
               <Truck className="w-4 h-4 text-teal" /> Active Assignments
             </h3>
-            <Link to="/assignments" className="text-xs text-glacier hover:underline">
-              View all
+            <Link
+              to="/assignments"
+              className="text-xs text-glacier hover:underline font-medium"
+            >
+              View all →
             </Link>
           </div>
-          {assignments?.items
-            ?.filter((a: any) => !['cancelled', 'receipt_confirmed'].includes(a.status))
+          {assignmentItems
+            .filter((a: any) => !['cancelled', 'receipt_confirmed'].includes(a.status))
             .slice(0, 5)
             .map((a: any) => (
               <div

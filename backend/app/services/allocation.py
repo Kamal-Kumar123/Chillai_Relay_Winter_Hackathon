@@ -15,6 +15,27 @@ from app.optimisation.cp_sat import cpsat_allocate
 from app.optimisation.compatibility import check_compatibility
 
 
+def _enrich_allocations(allocations: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Attach centre / location from inventory batch so Planner UI can show pickup place."""
+    enriched: List[Dict[str, Any]] = []
+    for alloc in allocations or []:
+        row = dict(alloc)
+        inv_id = row.get("inventory_id")
+        if inv_id and not (row.get("location_name") and row.get("centre_name")):
+            try:
+                inv = inv_repo.get_inventory(inv_id)
+                row.setdefault("organisation_id", inv.get("organisation_id"))
+                row.setdefault(
+                    "centre_name",
+                    inv.get("centre_name") or inv.get("organisation_id") or "",
+                )
+                row.setdefault("location_name", inv.get("location_name") or "")
+            except Exception as e:
+                logger.warning(f"Could not enrich allocation {inv_id}: {e}")
+        enriched.append(row)
+    return enriched
+
+
 def generate_allocation(
     request_ids: Optional[List[str]] = None,
     algorithm: str = "cp_sat",
@@ -60,7 +81,7 @@ def generate_allocation(
         "algorithm": algorithm,
         "solver_status": result.get("solver_status", "feasible"),
         "input_snapshot": input_snapshot,
-        "allocations": result.get("allocations", []),
+        "allocations": _enrich_allocations(result.get("allocations", [])),
         "shortages": result.get("shortages", []),
         "objective_metrics": result.get("metrics", {}),
     })
@@ -77,11 +98,16 @@ def generate_allocation(
 
 
 def get_plan(plan_id: str) -> Dict[str, Any]:
-    return plans_repo.get_plan(plan_id)
+    plan = plans_repo.get_plan(plan_id)
+    plan["allocations"] = _enrich_allocations(plan.get("allocations") or [])
+    return plan
 
 
 def list_plans(status: Optional[str] = None) -> List[Dict[str, Any]]:
-    return plans_repo.list_plans(status=status)
+    plans = plans_repo.list_plans(status=status)
+    for plan in plans:
+        plan["allocations"] = _enrich_allocations(plan.get("allocations") or [])
+    return plans
 
 
 def reject_plan(plan_id: str, actor_id: str) -> Dict[str, Any]:

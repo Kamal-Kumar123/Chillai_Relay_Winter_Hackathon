@@ -173,6 +173,7 @@ export default function Planner() {
                         <th className="text-left py-1.5 px-2">Category</th>
                         <th className="text-right py-1.5 px-2">Qty</th>
                         <th className="text-left py-1.5 px-2">Request</th>
+                        <th className="text-left py-1.5 px-2">Pickup centre / location</th>
                         <th className="text-left py-1.5 px-2">Inventory</th>
                         <th className="text-left py-1.5 px-2">Group</th>
                       </tr>
@@ -183,6 +184,14 @@ export default function Planner() {
                           <td className="py-1.5 px-2 capitalize">{a.category?.replace('_', ' ')}</td>
                           <td className="py-1.5 px-2 text-right font-medium text-glacier">{a.quantity}</td>
                           <td className="py-1.5 px-2 font-mono text-gray-400">{a.request_id}</td>
+                          <td className="py-1.5 px-2 text-gray-200">
+                            <p className="font-medium text-white">
+                              {a.centre_name || a.organisation_id || '—'}
+                            </p>
+                            <p className="text-gray-400 mt-0.5">
+                              {a.location_name || 'Location not set'}
+                            </p>
+                          </td>
                           <td className="py-1.5 px-2 font-mono text-gray-500">{a.inventory_id}</td>
                           <td className="py-1.5 px-2 text-gray-400">{a.beneficiary_group || a.size || '—'}</td>
                         </tr>

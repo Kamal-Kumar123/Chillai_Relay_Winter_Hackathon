@@ -47,15 +47,17 @@ export default function Inventory() {
   const showAdd = canAddInventory(role);
   const canManage = canAddInventory(role);
 
+  // Map shows all Kashmir hubs with coords; stock list stays API-scoped to own org for centres
   const centres = useMemo(() => {
-    const all = (orgsData?.items || []).filter(
+    return (orgsData?.items || []).filter(
       (o: any) => o.type === 'collection_centre' || String(o.organisation_id || '').includes('centre'),
     );
-    if (isCentre && userOrgId) {
-      return all.filter((o: any) => o.organisation_id === userOrgId);
-    }
-    return all;
-  }, [orgsData, isCentre, userOrgId]);
+  }, [orgsData]);
+
+  const myOrg = useMemo(() => {
+    if (!userOrgId) return undefined;
+    return (orgsData?.items || []).find((o: any) => o.organisation_id === userOrgId);
+  }, [orgsData, userOrgId]);
 
   if (isLoading) return <LoadingSpinner />;
 
@@ -176,7 +178,13 @@ export default function Inventory() {
         <h3 className="text-sm font-semibold text-gray-300 mb-3 flex items-center gap-2">
           <MapPin className="w-4 h-4 text-glacier" /> Collection centres map
         </h3>
-        <CentresMap centres={centres} stockByLocation={byLocation} />
+        <CentresMap
+          centres={centres}
+          stockByLocation={byLocation}
+          highlightOrganisationId={isCentre ? userOrgId || undefined : undefined}
+          highlightHubId={isCentre ? (myOrg as any)?.hub_organisation_id : undefined}
+          highlightLocationName={isCentre ? (myOrg as any)?.location_name : undefined}
+        />
       </div>
 
       {Object.keys(byLocation).length > 0 && (
@@ -304,9 +312,9 @@ export default function Inventory() {
       )}
 
       {editItem && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="card max-w-md w-full space-y-3">
-            <h3 className="font-semibold">Edit {editItem.inventory_id}</h3>
+        <div className="fixed inset-0 z-[5000] bg-black/70 flex items-center justify-center p-4">
+          <div className="card max-w-md w-full space-y-3 relative z-[5001] shadow-2xl">
+            <h3 className="font-semibold text-white">Edit {editItem.inventory_id}</h3>
             <label className="block text-xs text-gray-400">Size
               <select className="input-field mt-1" value={editForm.size} onChange={(e) => setEditForm({ ...editForm, size: e.target.value })}>
                 {SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -334,9 +342,9 @@ export default function Inventory() {
       )}
 
       {withdrawItem && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="card max-w-md w-full space-y-3">
-            <h3 className="font-semibold">Withdraw from {withdrawItem.inventory_id}</h3>
+        <div className="fixed inset-0 z-[5000] bg-black/70 flex items-center justify-center p-4">
+          <div className="card max-w-md w-full space-y-3 relative z-[5001] shadow-2xl">
+            <h3 className="font-semibold text-white">Withdraw from {withdrawItem.inventory_id}</h3>
             <p className="text-xs text-gray-400">Available: {withdrawItem.available_quantity}</p>
             <label className="block text-xs text-gray-400">Quantity
               <input type="number" min={1} max={withdrawItem.available_quantity} className="input-field mt-1" value={withdrawQty} onChange={(e) => setWithdrawQty(e.target.value)} />
@@ -345,8 +353,10 @@ export default function Inventory() {
               <input className="input-field mt-1" placeholder="Damaged / transferred / counting error…" value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)} spellCheck={false} />
             </label>
             <div className="flex gap-2 pt-2">
-              <button className="btn-primary" onClick={saveWithdraw} disabled={withdrawMutation.isPending}>Confirm withdraw</button>
-              <button className="btn-secondary" onClick={() => setWithdrawItem(null)}>Cancel</button>
+              <button className="btn-primary" onClick={saveWithdraw} disabled={withdrawMutation.isPending}>
+                {withdrawMutation.isPending ? 'Withdrawing…' : 'Confirm withdraw'}
+              </button>
+              <button className="btn-secondary" onClick={() => setWithdrawItem(null)} disabled={withdrawMutation.isPending}>Cancel</button>
             </div>
           </div>
         </div>

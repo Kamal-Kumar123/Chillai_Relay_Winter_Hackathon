@@ -1,7 +1,7 @@
 """Analytics service."""
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from app.repositories import inventory as inv_repo
 from app.repositories import requests as req_repo
@@ -9,22 +9,60 @@ from app.repositories import assignments as asgn_repo
 from app.repositories import plans as plans_repo
 from app.repositories import replanning as replan_repo
 from app.repositories import audit as audit_repo
-from app.services.kits import calculate_feasibility
+from app.services.kits import KIT_TEMPLATES, calculate_feasibility
 
 
-def get_overview() -> Dict[str, Any]:
-    inventory = inv_repo.list_inventory()
-    requests = req_repo.list_requests()
-    assignments = asgn_repo.list_assignments()
-    plans = plans_repo.list_plans()
-    proposals = replan_repo.list_proposals()
+def _qty(v: Any) -> int:
+    try:
+        n = int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, n)
 
-    def _qty(v: Any) -> int:
-        try:
-            n = int(v or 0)
-        except (TypeError, ValueError):
-            return 0
-        return max(0, n)
+
+def _kits_possible_from_inventory(inventory: List[Dict[str, Any]]) -> int:
+    """Kit capacity from a filtered inventory slice (per-org dashboard)."""
+    available_by_cat: Dict[str, int] = {}
+    for inv in inventory:
+        if inv.get("condition") == "damaged":
+            continue
+        aq = _qty(inv.get("available_quantity"))
+        if aq <= 0:
+            continue
+        cat = inv.get("category") or "unknown"
+        available_by_cat[cat] = available_by_cat.get(cat, 0) + aq
+
+    total = 0
+    for tmpl in KIT_TEMPLATES.values():
+        min_kits = float("inf")
+        for kit_item in tmpl.get("items") or []:
+            cat = kit_item["category"]
+            need = max(1, int(kit_item.get("quantity_per_kit") or 1))
+            have = available_by_cat.get(cat, 0)
+            min_kits = min(min_kits, have // need)
+        if min_kits != float("inf") and min_kits > 0:
+            total += int(min_kits)
+    return total
+
+
+def get_overview(organisation_id: Optional[str] = None) -> Dict[str, Any]:
+    """If organisation_id set (NGO / collection centre), inventory metrics are tenant-scoped."""
+    inventory = inv_repo.list_inventory(organisation_id=organisation_id)
+    centre_scoped = bool(
+        organisation_id
+        and not str(organisation_id).startswith("org-ngo")
+        and organisation_id != "org-coord-1"
+    )
+    if organisation_id and str(organisation_id).startswith("org-ngo"):
+        requests = req_repo.list_requests(organisation_id=organisation_id)
+    elif centre_scoped:
+        # Collection centre: own stock only — don't inherit other hubs' donations or NGO demand
+        requests = []
+    else:
+        requests = req_repo.list_requests()
+
+    assignments = [] if centre_scoped else asgn_repo.list_assignments()
+    proposals = [] if centre_scoped else replan_repo.list_proposals()
 
     total_accepted = sum(_qty(i.get("total_accepted_quantity")) for i in inventory)
     available = sum(_qty(i.get("available_quantity")) for i in inventory)
@@ -32,8 +70,11 @@ def get_overview() -> Dict[str, Any]:
     dispatched = sum(_qty(i.get("dispatched_quantity")) for i in inventory)
     delivered = sum(_qty(i.get("delivered_quantity")) for i in inventory)
 
-    kit_feasibility = calculate_feasibility()
-    kits_possible = kit_feasibility.get("total_kits_possible", 0)
+    if organisation_id:
+        kits_possible = _kits_possible_from_inventory(inventory)
+    else:
+        kit_feasibility = calculate_feasibility()
+        kits_possible = kit_feasibility.get("total_kits_possible", 0)
 
     total_requested = 0
     total_allocated = 0

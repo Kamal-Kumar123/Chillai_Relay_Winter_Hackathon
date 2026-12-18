@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Settings as SettingsIcon, Server, Brain, Shield, Pencil, CheckCircle2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Settings as SettingsIcon, Server, Brain, Shield, Pencil, CheckCircle2, MapPin } from 'lucide-react';
 import {
   useHealth,
   useMe,
@@ -8,31 +8,127 @@ import {
   useApproveCoordinator,
   useRejectCoordinator,
   useUpdateProfile,
+  useOrganisations,
+  useSetCentreHub,
 } from '../hooks/useApi';
 import { useAuthStore } from '../stores/authStore';
+
+const SEEDED_HUB_IDS = new Set([
+  'org-centre-srinagar',
+  'org-centre-sonamarg',
+  'org-centre-anantnag',
+  'org-centre-baramulla',
+  'org-centre-1',
+]);
 
 export default function Settings() {
   const { user, login, accessToken } = useAuthStore();
   const { data: health } = useHealth();
   const { data: me } = useMe();
   const isCoordinator = user?.role === 'coordinator';
+  const isCentre = user?.role === 'collection_centre';
   const { data: requests, isLoading: loadingRequests } = useCoordinatorRequests(isCoordinator);
+  const { data: orgsData } = useOrganisations();
   const requestMutation = useRequestCoordinator();
   const approveMutation = useApproveCoordinator();
   const rejectMutation = useRejectCoordinator();
   const profileMutation = useUpdateProfile();
+  const hubMutation = useSetCentreHub();
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [displayName, setDisplayName] = useState(user?.display_name || '');
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [profileError, setProfileError] = useState('');
+  const [hubId, setHubId] = useState('');
+  const [editingLocation, setEditingLocation] = useState(false);
+  const [hubSaved, setHubSaved] = useState(false);
+  const [hubError, setHubError] = useState('');
+  const [savedHubId, setSavedHubId] = useState('');
 
   useEffect(() => {
     setDisplayName(me?.display_name || user?.display_name || '');
   }, [me?.display_name, user?.display_name]);
 
+  const hubs = useMemo(
+    () =>
+      (orgsData?.items || []).filter((o: any) => {
+        if (!SEEDED_HUB_IDS.has(o.organisation_id)) return false;
+        if (o.type !== 'collection_centre') return false;
+        if (!o.location_name) return false;
+        const lat = Number(o.latitude);
+        const lng = Number(o.longitude);
+        return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+      }),
+    [orgsData],
+  );
+
+  const myOrg = useMemo(() => {
+    const id = me?.organisation_id || user?.organisation_id;
+    return (orgsData?.items || []).find((o: any) => o.organisation_id === id);
+  }, [orgsData, me?.organisation_id, user?.organisation_id]);
+
+  // Sync from org when not editing (same idea as display name)
+  useEffect(() => {
+    if (editingLocation) return;
+    const linked = (myOrg as any)?.hub_organisation_id;
+    let next = '';
+    if (linked && SEEDED_HUB_IDS.has(linked)) {
+      next = linked;
+    } else {
+      const byLocation = hubs.find(
+        (h: any) => h.location_name && h.location_name === (myOrg as any)?.location_name,
+      );
+      if (byLocation) next = byLocation.organisation_id;
+      else if (!(myOrg as any)?.location_name && hubs.length) next = hubs[0].organisation_id;
+    }
+    if (next) {
+      setHubId(next);
+      setSavedHubId(next);
+    }
+  }, [myOrg, hubs, editingLocation]);
+
+  const selectedHub = hubs.find((h: any) => h.organisation_id === (savedHubId || hubId));
+  const hasSavedLocation = Boolean((myOrg as any)?.location_name);
   const requestStatus = me?.coordinator_request_status || 'none';
+
+  const handleSaveHub = async () => {
+    setHubError('');
+    setHubSaved(false);
+    if (!hubId) {
+      setHubError('Pick a location first.');
+      return;
+    }
+    try {
+      const res = await hubMutation.mutateAsync({ hub_organisation_id: hubId });
+      if (res.access_token) {
+        login(
+          {
+            user_id: res.user_id,
+            role: res.role,
+            organisation_id: res.organisation_id,
+            display_name: res.display_name,
+            email: res.email,
+          },
+          res.access_token,
+        );
+      } else if (accessToken && user) {
+        login({ ...user, organisation_id: res.organisation_id, display_name: res.display_name }, accessToken);
+      }
+      setSavedHubId(hubId);
+      setEditingLocation(false);
+      setHubSaved(true);
+      window.setTimeout(() => setHubSaved(false), 4000);
+    } catch (e: any) {
+      setHubError(e?.message || 'Could not set location.');
+    }
+  };
+
+  const handleCancelLocationEdit = () => {
+    setHubId(savedHubId || hubId);
+    setEditingLocation(false);
+    setHubError('');
+  };
 
   const handleSaveProfile = async () => {
     setProfileError('');
@@ -121,11 +217,20 @@ export default function Settings() {
             <span className="capitalize">{user?.role?.replace('_', ' ')}</span>
           </p>
           <p>
-            <span className="text-gray-400">Organisation:</span> {user?.organisation_id}
+            <span className="text-gray-400">Organisation:</span>{' '}
+            {me?.organisation_id || user?.organisation_id}
           </p>
           <p>
             <span className="text-gray-400">Email:</span> {user?.email}
           </p>
+          {isCentre && (
+            <p>
+              <span className="text-gray-400">Location:</span>{' '}
+              <span className="text-white">
+                {(myOrg as any)?.location_name || 'Not set — choose a hub below'}
+              </span>
+            </p>
+          )}
 
           <div className="pt-1">
             <p className="text-xs text-gray-400 mb-1">Display name</p>
@@ -185,6 +290,88 @@ export default function Settings() {
           {profileError && <p className="text-sm text-critical">{profileError}</p>}
         </div>
       </div>
+
+      {isCentre && (
+        <div className="card">
+          <h3 className="font-semibold mb-3 flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-glacier" /> Collection centre location
+          </h3>
+          <p className="text-sm text-gray-400 mb-3">
+            Choose which Kashmir hub you operate. This sets your map pin and donation location.
+          </p>
+          <div className="space-y-3">
+            {hubs.length === 0 ? (
+              <p className="text-sm text-gray-500">No hubs loaded — hard refresh, or restart backend seed.</p>
+            ) : !editingLocation && hasSavedLocation ? (
+              <div className="flex items-center gap-3 flex-wrap">
+                <div>
+                  <p className="text-white font-medium text-sm">
+                    {(myOrg as any)?.location_name || selectedHub?.location_name || '—'}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {(myOrg as any)?.name || selectedHub?.name || ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary text-xs inline-flex items-center gap-1"
+                  onClick={() => {
+                    setHubSaved(false);
+                    setHubError('');
+                    setHubId(savedHubId || hubId);
+                    setEditingLocation(true);
+                  }}
+                >
+                  <Pencil className="w-3 h-3" />
+                  Edit
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <select
+                  className="input-field text-sm"
+                  value={hubId}
+                  onChange={(e) => setHubId(e.target.value)}
+                  autoFocus={editingLocation}
+                >
+                  {hubs.map((h: any) => (
+                    <option key={h.organisation_id} value={h.organisation_id} className="bg-navy text-gray-100">
+                      {h.location_name} — {h.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    className="btn-primary text-sm"
+                    onClick={handleSaveHub}
+                    disabled={hubMutation.isPending || !hubId}
+                  >
+                    {hubMutation.isPending ? 'Saving…' : 'Save location'}
+                  </button>
+                  {hasSavedLocation && (
+                    <button
+                      type="button"
+                      className="btn-secondary text-sm"
+                      onClick={handleCancelLocationEdit}
+                      disabled={hubMutation.isPending}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            {hubSaved && (
+              <div className="flex items-center gap-2 text-sm text-teal bg-teal/10 border border-teal/30 rounded-lg px-3 py-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                Saved successfully
+              </div>
+            )}
+            {hubError && <p className="text-sm text-critical">{hubError}</p>}
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <h3 className="font-semibold mb-3 flex items-center gap-2">

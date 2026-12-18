@@ -16,7 +16,16 @@ export const ROLE_NAV: Record<string, string[]> = {
     '/settings',
   ],
   ngo: ['/dashboard', '/requests', '/assignments', '/knowledge', '/kits', '/notifications', '/settings'],
-  collection_centre: ['/dashboard', '/inventory', '/kits', '/notifications', '/settings'],
+  // requests + assignments: read-only browse (View all from dashboard); create/confirm still role-gated in UI/API
+  collection_centre: [
+    '/dashboard',
+    '/inventory',
+    '/requests',
+    '/assignments',
+    '/kits',
+    '/notifications',
+    '/settings',
+  ],
   volunteer: ['/dashboard', '/volunteer', '/notifications', '/settings'],
 };
 

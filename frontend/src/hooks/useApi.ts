@@ -443,6 +443,27 @@ export const useUpdateProfile = () => {
   });
 };
 
+export const useSetCentreHub = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { hub_organisation_id: string }) =>
+      api.patch<{
+        user_id: string;
+        role: string;
+        organisation_id: string;
+        display_name: string;
+        email: string;
+        access_token?: string;
+        coordinator_request_status?: string;
+      }>('/auth/me/centre-hub', data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['auth-me'] });
+      qc.invalidateQueries({ queryKey: ['organisations'] });
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
+};
+
 export const useCoordinatorRequests = (enabled = true) =>
   useQuery({
     queryKey: ['coordinator-requests'],

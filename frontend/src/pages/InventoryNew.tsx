@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle, MapPin, Building2, User, Mail, MessageSquare, Copy } from 'lucide-react';
+import { CheckCircle, MapPin, Building2, User, Mail, Copy, Loader2 } from 'lucide-react';
 import { useCreateInventory, useOrganisations } from '../hooks/useApi';
 import { useAuthStore } from '../stores/authStore';
-import { copyReceiptText, sendEmailReceipt, sendPhoneReceipt } from '../lib/donationReceipt';
+import { copyReceiptText, sendEmailReceipt } from '../lib/donationReceipt';
 import type { InventoryItem } from '../types';
 
 const CATEGORIES = ['blanket', 'jacket', 'socks', 'winter_shoes', 'sweater', 'gloves', 'winter_cap'];
@@ -40,7 +40,6 @@ export default function InventoryNew() {
   const [quantityText, setQuantityText] = useState('1');
   const [receipt, setReceipt] = useState<InventoryItem | null>(null);
   const [donorEmail, setDonorEmail] = useState('');
-  const [donorPhone, setDonorPhone] = useState('');
   const [shareMsg, setShareMsg] = useState('');
   const [shareBusy, setShareBusy] = useState(false);
 
@@ -134,69 +133,67 @@ export default function InventoryNew() {
               onChange={(e) => setDonorEmail(e.target.value)}
               spellCheck={false}
             />
-            <input
-              className="input-field text-sm"
-              type="tel"
-              placeholder="Donor phone for SMS (optional)"
-              value={donorPhone}
-              onChange={(e) => setDonorPhone(e.target.value)}
-              spellCheck={false}
-            />
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                className="btn-secondary text-sm"
+                className="btn-secondary text-sm inline-flex items-center gap-1.5 min-w-[9.5rem] justify-center"
                 disabled={shareBusy}
                 onClick={async () => {
                   setShareBusy(true);
-                  setShareMsg('');
-                  const res = await sendEmailReceipt(receipt, donorEmail.trim());
-                  setShareMsg(res.message);
-                  setShareBusy(false);
+                  setShareMsg('Sending email…');
+                  try {
+                    const res = await sendEmailReceipt(receipt, donorEmail.trim());
+                    setShareMsg(res.message);
+                  } catch (e: any) {
+                    setShareMsg(e?.message || 'Email failed.');
+                  } finally {
+                    setShareBusy(false);
+                  }
                 }}
               >
-                <Mail className="w-3.5 h-3.5 inline mr-1" />
-                Email receipt
+                {shareBusy ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Sending…
+                  </>
+                ) : (
+                  <>
+                    <Mail className="w-3.5 h-3.5" />
+                    Email receipt
+                  </>
+                )}
               </button>
               <button
                 type="button"
-                className="btn-secondary text-sm"
+                className="btn-secondary text-sm inline-flex items-center gap-1.5"
                 disabled={shareBusy}
-                onClick={async () => {
-                  setShareBusy(true);
-                  setShareMsg('');
-                  const res = await sendPhoneReceipt(
-                    receipt,
-                    donorPhone.trim(),
-                    donorEmail.trim(),
-                  );
-                  setShareMsg(res.message);
-                  setShareBusy(false);
-                }}
-              >
-                <MessageSquare className="w-3.5 h-3.5 inline mr-1" />
-                SMS / WhatsApp text
-              </button>
-              <button
-                type="button"
-                className="btn-secondary text-sm"
                 onClick={async () => {
                   const ok = await copyReceiptText(receipt);
-                  setShareMsg(ok ? 'Receipt copied — paste into WhatsApp / SMS.' : 'Copy failed');
+                  setShareMsg(ok ? 'Receipt copied — paste anywhere you need.' : 'Copy failed');
                 }}
               >
-                <Copy className="w-3.5 h-3.5 inline mr-1" />
+                <Copy className="w-3.5 h-3.5" />
                 Copy text
               </button>
             </div>
-            {shareMsg && (
-              <p className={`text-xs ${shareMsg.toLowerCase().includes('fail') || shareMsg.toLowerCase().includes('not configured') || shareMsg.toLowerCase().includes('required') || shareMsg.toLowerCase().includes('valid') ? 'text-critical' : 'text-teal'}`}>
+            {(shareBusy || shareMsg) && (
+              <p
+                className={`text-xs flex items-center gap-1.5 ${
+                  shareBusy
+                    ? 'text-glacier'
+                    : shareMsg.toLowerCase().includes('fail') ||
+                        shareMsg.toLowerCase().includes('not configured') ||
+                        shareMsg.toLowerCase().includes('required') ||
+                        shareMsg.toLowerCase().includes('valid')
+                      ? 'text-critical'
+                      : 'text-teal'
+                }`}
+              >
+                {shareBusy && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
                 {shareMsg}
               </p>
             )}
-            <p className="text-xs text-gray-500">
-              One-click send: EmailJS (email) + Fast2SMS (phone). No Outlook / Messages app.
-            </p>
+            <p className="text-xs text-gray-500">Email via EmailJS, or copy receipt text.</p>
           </div>
 
           <div className="flex gap-3 mt-6">
@@ -209,7 +206,6 @@ export default function InventoryNew() {
                 setReceipt(null);
                 setShareMsg('');
                 setDonorEmail('');
-                setDonorPhone('');
                 setQuantityText('1');
                 setForm((f) => ({ ...f, donor_name: '' }));
               }}
