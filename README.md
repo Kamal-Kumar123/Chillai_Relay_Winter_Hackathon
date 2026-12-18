@@ -52,7 +52,7 @@ DynamoDB Local   LLM provider   Open-Meteo
 ```
 
 **Auth:** Google Sign-in + JWT sessions (4 roles: Collection Centre, NGO, Coordinator, Volunteer)  
-**AI:** Requirement extraction · allocation explanation · knowledge RAG (BM25)  
+**AI:** Requirement extraction · allocation explanation · **Knowledge chatbot** (BM25 + Groq gpt-oss, SQLite chat memory)  
 **Future AI:** Amazon Bedrock (`LLM_PROVIDER=bedrock`) when quota allows  
 
 ## Tech Stack
@@ -62,7 +62,8 @@ DynamoDB Local   LLM provider   Open-Meteo
 | Frontend | React 19, TypeScript, Vite, Tailwind, TanStack Query, Zustand, Recharts, Leaflet |
 | Backend | Python 3.11, FastAPI, Pydantic V2, Boto3, Uvicorn |
 | AI | Provider switch: **Groq** (demo/cloud), **Bedrock** (AWS), **Ollama** (offline) |
-| RAG | BM25 + PDF/TXT/MD upload |
+| Knowledge chat | Groq `openai/gpt-oss-120b` + BM25 + SQLite sessions; extractive fallback on rate-limit |
+| RAG | BM25 + PDF/DOCX/TXT/MD upload · delete/replace |
 | Optimiser | Google OR-Tools CP-SAT + greedy |
 | Data | DynamoDB Local → DynamoDB (prod path) |
 | Weather | Open-Meteo (live) + labeled demo simulate |
@@ -138,11 +139,15 @@ See `backend/.env.example`:
 | `LLM_PROVIDER` | `groq` (or `bedrock` / `ollama`) |
 | `LLM_MODEL` | `openai/gpt-oss-120b` (Groq) or `amazon.nova-micro-v1:0` (Bedrock) |
 | `ALLOW_CLOUD_LLM` | `true` for Groq/Bedrock |
+| `KNOWLEDGE_LLM_PROVIDER` | `groq` (Knowledge chat — not Bedrock) |
+| `KNOWLEDGE_LLM_MODEL` | `openai/gpt-oss-120b` |
+| `KNOWLEDGE_EXTRACTIVE_FALLBACK` | `true` — show source excerpts if Groq 429/down |
+| `GROQ_API_KEY` | required for Knowledge chat + other AI on EC2/local |
 | `WEATHER_PROVIDER` | `open_meteo` (live); `fixture` for offline |
 | `DEMO_MODE` | `true` enables Weather **Simulate** (demo-only) |
 | `AUTH_PROVIDER` | `google` |
 
-Without a working LLM, extraction / explain / RAG answers use **deterministic fallbacks** (still usable for demos).
+Without a working LLM, extraction / explain / Knowledge chat use **deterministic / extractive fallbacks** (still usable for demos). Put the Groq key in local and EC2 `.env` only — never commit it.
 
 ## Tests
 

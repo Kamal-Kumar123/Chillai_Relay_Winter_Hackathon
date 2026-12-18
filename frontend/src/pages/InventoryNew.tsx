@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle, MapPin, Building2, User, Mail, MessageSquare, Copy } from 'lucide-react';
 import { useCreateInventory, useOrganisations } from '../hooks/useApi';
+import { useAuthStore } from '../stores/authStore';
 import { copyReceiptText, openEmailReceipt, openSmsReceipt } from '../lib/donationReceipt';
 import type { InventoryItem } from '../types';
 
@@ -14,13 +15,19 @@ export default function InventoryNew() {
   const navigate = useNavigate();
   const createMutation = useCreateInventory();
   const { data: orgsData } = useOrganisations();
-  const centres = useMemo(
-    () =>
-      (orgsData?.items || []).filter(
-        (o: any) => o.type === 'collection_centre' || String(o.organisation_id || '').includes('centre'),
-      ),
-    [orgsData],
-  );
+  const role = useAuthStore((s) => s.user?.role);
+  const userOrgId = useAuthStore((s) => s.user?.organisation_id);
+  const isCentre = role === 'collection_centre';
+
+  const centres = useMemo(() => {
+    const all = (orgsData?.items || []).filter(
+      (o: any) => o.type === 'collection_centre' || String(o.organisation_id || '').includes('centre'),
+    );
+    if (isCentre && userOrgId) {
+      return all.filter((o: any) => o.organisation_id === userOrgId);
+    }
+    return all;
+  }, [orgsData, isCentre, userOrgId]);
 
   const [form, setForm] = useState({
     organisation_id: '',
@@ -36,12 +43,19 @@ export default function InventoryNew() {
   const [donorPhone, setDonorPhone] = useState('');
   const [shareMsg, setShareMsg] = useState('');
 
+  useEffect(() => {
+    if (isCentre && userOrgId) {
+      setForm((f) => ({ ...f, organisation_id: userOrgId }));
+    }
+  }, [isCentre, userOrgId]);
+
   const selectedCentre = centres.find((c: any) => c.organisation_id === form.organisation_id);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const qty = parseInt(quantityText, 10);
-    if (!form.organisation_id) {
+    const orgId = isCentre ? userOrgId || form.organisation_id : form.organisation_id;
+    if (!orgId) {
       alert('Select a collection centre / location.');
       return;
     }
@@ -55,7 +69,7 @@ export default function InventoryNew() {
     }
     try {
       const created = await createMutation.mutateAsync({
-        organisation_id: form.organisation_id,
+        organisation_id: orgId,
         category: form.category,
         size: form.size,
         beneficiary_group: form.beneficiary_group,
@@ -199,6 +213,7 @@ export default function InventoryNew() {
             value={form.organisation_id}
             onChange={(e) => setForm({ ...form, organisation_id: e.target.value })}
             required
+            disabled={isCentre}
           >
             <option value="">Select centre…</option>
             {centres.map((c: any) => (
@@ -207,6 +222,9 @@ export default function InventoryNew() {
               </option>
             ))}
           </select>
+          {isCentre && (
+            <p className="text-xs text-gray-500 mt-1">Donations are recorded only for your centre.</p>
+          )}
           {selectedCentre && (
             <p className="text-xs text-teal mt-1 flex items-center gap-1">
               <MapPin className="w-3 h-3" />

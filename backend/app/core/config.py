@@ -45,9 +45,15 @@ class Settings(BaseSettings):
     STORAGE_PROVIDER: str = "local"
     LOCAL_STORAGE_PATH: str = str(Path(__file__).resolve().parents[3] / "data")
 
-    # RAG
+    # RAG / Knowledge chatbot
     RAG_ENABLED: bool = True
     RAG_TOP_K: int = 5
+    KNOWLEDGE_LLM_PROVIDER: str = "groq"
+    KNOWLEDGE_LLM_MODEL: str = "openai/gpt-oss-120b"
+    KNOWLEDGE_GROQ_API_KEY: str = ""  # optional; falls back to GROQ_API_KEY
+    KNOWLEDGE_MAX_OUTPUT_TOKENS: int = 2048
+    KNOWLEDGE_EXTRACTIVE_FALLBACK: bool = True
+    KNOWLEDGE_CHAT_MEMORY_TURNS: int = 8
 
     # Agent
     AGENT_ENABLED: bool = True

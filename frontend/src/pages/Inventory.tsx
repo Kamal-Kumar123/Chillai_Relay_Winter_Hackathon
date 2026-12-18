@@ -31,25 +31,31 @@ export default function Inventory() {
   const [withdrawQty, setWithdrawQty] = useState('1');
   const [withdrawReason, setWithdrawReason] = useState('');
 
+  const role = useAuthStore((s) => s.user?.role);
+  const userOrgId = useAuthStore((s) => s.user?.organisation_id);
+  const isCentre = role === 'collection_centre';
+
   const { data, isLoading } = useInventory({
-    orgId: centreFilter || undefined,
+    // Centres are hard-scoped on the API; still pass own org for cache clarity
+    orgId: isCentre ? userOrgId || undefined : centreFilter || undefined,
     location: locationFilter || undefined,
   });
   const { data: summary } = useInventorySummary();
   const { data: orgsData } = useOrganisations();
   const updateMutation = useUpdateInventory();
   const withdrawMutation = useWithdrawInventory();
-  const role = useAuthStore((s) => s.user?.role);
   const showAdd = canAddInventory(role);
   const canManage = canAddInventory(role);
 
-  const centres = useMemo(
-    () =>
-      (orgsData?.items || []).filter(
-        (o: any) => o.type === 'collection_centre' || String(o.organisation_id || '').includes('centre'),
-      ),
-    [orgsData],
-  );
+  const centres = useMemo(() => {
+    const all = (orgsData?.items || []).filter(
+      (o: any) => o.type === 'collection_centre' || String(o.organisation_id || '').includes('centre'),
+    );
+    if (isCentre && userOrgId) {
+      return all.filter((o: any) => o.organisation_id === userOrgId);
+    }
+    return all;
+  }, [orgsData, isCentre, userOrgId]);
 
   if (isLoading) return <LoadingSpinner />;
 
@@ -208,14 +214,16 @@ export default function Inventory() {
             spellCheck={false}
           />
         </div>
-        <select className="input-field w-auto" value={centreFilter} onChange={(e) => setCentreFilter(e.target.value)}>
-          <option value="">All centres</option>
-          {centres.map((c: any) => (
-            <option key={c.organisation_id} value={c.organisation_id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+        {!isCentre && (
+          <select className="input-field w-auto" value={centreFilter} onChange={(e) => setCentreFilter(e.target.value)}>
+            <option value="">All centres</option>
+            {centres.map((c: any) => (
+              <option key={c.organisation_id} value={c.organisation_id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
         <select className="input-field w-auto" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
           <option value="">All locations</option>
           {locations.map((loc) => (

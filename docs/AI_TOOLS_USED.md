@@ -7,16 +7,18 @@
 
 | Provider | When | Models / notes |
 |----------|------|----------------|
-| **Groq** | Default cloud demo (`LLM_PROVIDER=groq`) | e.g. `openai/gpt-oss-120b` — extraction, explain, RAG answers |
+| **Groq** | Default cloud demo (`LLM_PROVIDER=groq`) | e.g. `openai/gpt-oss-120b` — extraction, explain, Knowledge chatbot |
 | **Amazon Bedrock** | AWS path (`LLM_PROVIDER=bedrock`) | e.g. `amazon.nova-micro-v1:0` — kept for hackathon / future |
 | **Ollama** | Offline / local (`LLM_PROVIDER=ollama`) | e.g. `qwen3:8b` |
 
 Shared:
-- **rank-bm25** — BM25 retrieval for Knowledge RAG  
+- **rank-bm25** — BM25 retrieval for Knowledge chat  
+- **SQLite** — Knowledge chat sessions / message memory (`data/knowledge_chat.db`)  
+- **python-docx** — DOCX ingest into the knowledge index  
 - **Google OR-Tools CP-SAT** — allocation optimiser (with greedy fallback)  
 - Custom tool-routing agent for orchestration (`/ai/orchestrate`)  
 
-Fallbacks: if the LLM call fails, extraction / explanation / RAG use **deterministic keyword / template** responses so demos still run.
+Fallbacks: if the LLM call fails, extraction / explanation / Knowledge chat use **deterministic keyword / extractive citation** responses so demos still run (Groq 429 → sources-only answer).
 
 ## Configuration
 

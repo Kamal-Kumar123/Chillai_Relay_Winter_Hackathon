@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from app.core.config import settings
-from app.core.errors import ConflictError, ForbiddenError, ValidationError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.core.security import CurrentUser, DEV_USERS, get_current_user, require_role
 from app.schemas.auth import (
     DevLoginRequest,
@@ -19,9 +19,15 @@ from app.schemas.auth import (
 from app.repositories import organisations as org_repo
 from app.repositories import users as users_repo
 from app.services import google_auth as google_auth_service
-from app.services.google_auth import OPEN_ROLES
+from app.services.google_auth import OPEN_ROLES, ROLE_PROFILES
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# Shared seed orgs — must not be reused for every new Google signup
+_SHARED_ROLE_ORGS = {
+    "ngo": "org-ngo-1",
+    "collection_centre": "org-centre-1",
+}
 
 
 class CoordinatorRequestItem(BaseModel):
@@ -40,6 +46,59 @@ class CoordinatorRequestListResponse(BaseModel):
 
 def _is_bootstrap_coordinator(email: str) -> bool:
     return email.strip().lower() in settings.get_coordinator_bootstrap_emails()
+
+
+def _ensure_personal_organisation(
+    *,
+    role: str,
+    google_sub: str,
+    display_name: str,
+    email: str,
+) -> str:
+    """One organisation per NGO / collection-centre Google account."""
+    org_id = f"org-{role.replace('_', '-')}-{google_sub[:12]}"
+    try:
+        org_repo.get_organisation(org_id)
+    except NotFoundError:
+        label = ROLE_PROFILES.get(role, {}).get("label", role)
+        org_repo.create_organisation(
+            {
+                "organisation_id": org_id,
+                "name": f"{display_name} ({label})",
+                "type": role,
+                "location_name": "",
+                "verified": False,
+                "created_by_email": email,
+            }
+        )
+    return org_id
+
+
+def _resolve_organisation_id(
+    *,
+    role: str,
+    google_sub: str,
+    display_name: str,
+    email: str,
+    existing: Optional[Dict],
+) -> str:
+    """Keep stable tenant id; never put every NGO on org-ngo-1."""
+    if role == "coordinator":
+        return "org-coord-1"
+    if role == "volunteer":
+        return "org-vol-1"  # shared claim pool is intentional
+
+    prior = (existing or {}).get("organisation_id") or ""
+    shared = _SHARED_ROLE_ORGS.get(role)
+    if prior and prior != shared:
+        return prior
+
+    return _ensure_personal_organisation(
+        role=role,
+        google_sub=google_sub,
+        display_name=display_name,
+        email=email,
+    )
 
 
 def _resolve_login_role(
@@ -147,7 +206,15 @@ async def google_login(body: GoogleLoginRequest):
         requested_role=body.role,
         existing=existing,
     )
+    organisation_id = _resolve_organisation_id(
+        role=role,
+        google_sub=google_profile["google_sub"],
+        display_name=google_profile["display_name"],
+        email=google_profile["email"],
+        existing=existing,
+    )
     user = google_auth_service.build_user_from_google(google_profile, role)
+    user["organisation_id"] = organisation_id
 
     request_status = (existing or {}).get("coordinator_request_status", "none")
     if role == "coordinator":
@@ -160,7 +227,7 @@ async def google_login(body: GoogleLoginRequest):
             "display_name": user["display_name"],
             "picture": user.get("picture"),
             "role": user["role"],
-            "organisation_id": user["organisation_id"],
+            "organisation_id": organisation_id,
             "coordinator_request_status": request_status,
         }
     )
@@ -170,7 +237,7 @@ async def google_login(body: GoogleLoginRequest):
         email=user["email"],
         display_name=user["display_name"],
         role=user["role"],
-        organisation_id=user["organisation_id"],
+        organisation_id=organisation_id,
     )
     return UserResponse(
         **user,
@@ -289,7 +356,10 @@ async def reject_coordinator_request(
 
 
 @router.get("/organisations", response_model=OrganisationListResponse, tags=["organisations"])
-async def list_organisations():
+async def list_organisations(user: CurrentUser = Depends(get_current_user)):
     orgs = org_repo.list_organisations()
+    # Collection centres only see their own org record (no peer centre directory)
+    if user.role == "collection_centre":
+        orgs = [o for o in orgs if o.get("organisation_id") == user.organisation_id]
     items = [OrganisationResponse(**o) for o in orgs]
     return OrganisationListResponse(items=items, count=len(items))

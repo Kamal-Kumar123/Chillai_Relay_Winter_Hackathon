@@ -71,11 +71,16 @@ Interactive OpenAPI: `http://localhost:8000/docs`
 - `POST /replanning/{id}/approve` — Cancel affected + release stock  
 - `POST /replanning/{id}/reject` — Reject  
 
-## Knowledge
+## Knowledge (chatbot)
+- `GET /knowledge/status` — Groq/model health + index chunk count  
 - `GET /knowledge/documents` — Indexed documents  
-- `POST /knowledge/search` — RAG search  
-- `POST /knowledge/upload` — Upload PDF/TXT/MD  
+- `DELETE /knowledge/documents/{filename}` — Delete doc + refresh BM25  
+- `POST /knowledge/upload` — Upload PDF/DOCX/TXT/MD (same name = replace)  
 - `GET /knowledge/files/{filename}` — Download source file  
+- `POST /knowledge/search` — One-shot grounded answer (no session)  
+- `POST /knowledge/sessions` · `GET /knowledge/sessions` · `DELETE /knowledge/sessions/{id}`  
+- `GET /knowledge/sessions/{id}/messages`  
+- `POST /knowledge/sessions/{id}/chat` — SSE (`token`/`done`) or JSON if `stream: false`  
 
 ## AI
 - `POST /ai/orchestrate` — Agent orchestration  

@@ -12,8 +12,11 @@ from app.repositories import audit as audit_repo
 def create_inventory_item(data: Dict[str, Any], actor_id: str) -> Dict[str, Any]:
     if data.get("condition") == "damaged":
         raise ValidationError("Damaged items cannot be accepted for allocation.")
-    if data.get("total_accepted_quantity", 0) < 1:
+    qty = int(data.get("total_accepted_quantity", 0) or 0)
+    if qty < 1:
         raise ValidationError("Quantity must be at least 1.")
+    if qty > 100_000:
+        raise ValidationError("Quantity cannot exceed 100,000 per donation entry.")
     if not (data.get("organisation_id") or "").strip():
         raise ValidationError("Collection centre is required.")
 
@@ -29,7 +32,8 @@ def create_inventory_item(data: Dict[str, Any], actor_id: str) -> Dict[str, Any]
             pass
 
     if not (data.get("location_name") or "").strip():
-        raise ValidationError("Location is required so donors know where stock is held.")
+        # Personal Google-signup centres may not have set a location yet
+        data["location_name"] = (data.get("centre_name") or data.get("organisation_id") or "Unknown").strip()
 
     item = inventory_repo.create_inventory(data)
 
@@ -101,8 +105,8 @@ def withdraw_inventory_item(
     return result
 
 
-def get_inventory_summary() -> Dict[str, Any]:
-    items = inventory_repo.list_inventory()
+def get_inventory_summary(organisation_id: Optional[str] = None) -> Dict[str, Any]:
+    items = inventory_repo.list_inventory(organisation_id=organisation_id)
     unique_keys = {
         (
             item.get("organisation_id"),

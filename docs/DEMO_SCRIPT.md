@@ -20,7 +20,7 @@
 - Role: NGO → Requests → New  
 - Paste Hinglish needs → **Extract** (show AI badge)  
 - Destination from centres list → Submit → Confirm  
-- Optional: Knowledge tip / Knowledge PDF search
+- Optional: Knowledge chat (Hinglish question + citation chip opens PDF page)
 
 ### 1:30 — Coordinator plan (50s)
 - Weather: live Open-Meteo risk for Srinagar / Gulmarg  

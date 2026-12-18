@@ -9,6 +9,7 @@ from app.core.logging import logger
 
 
 _provider_instance: Optional[BaseLLMProvider] = None
+_knowledge_provider_instance: Optional[BaseLLMProvider] = None
 
 
 def get_llm_provider() -> BaseLLMProvider:
@@ -37,6 +38,45 @@ def get_llm_provider() -> BaseLLMProvider:
     return _provider_instance
 
 
+def get_knowledge_llm() -> BaseLLMProvider:
+    """Dedicated Knowledge chatbot LLM (Groq gpt-oss by default). Never Bedrock."""
+    global _knowledge_provider_instance
+    if _knowledge_provider_instance is not None:
+        return _knowledge_provider_instance
+
+    provider_name = (settings.KNOWLEDGE_LLM_PROVIDER or "groq").lower()
+    if provider_name == "bedrock":
+        raise ValueError("Bedrock is not supported for Knowledge chat")
+
+    settings.validate_cloud_llm(provider_name)
+
+    if provider_name == "groq":
+        from app.ai.providers.groq_provider import GroqProvider
+
+        api_key = (settings.KNOWLEDGE_GROQ_API_KEY or settings.GROQ_API_KEY or "").strip()
+        if not api_key:
+            raise ValueError("GROQ_API_KEY (or KNOWLEDGE_GROQ_API_KEY) required for Knowledge chat")
+        _knowledge_provider_instance = GroqProvider(
+            model=settings.KNOWLEDGE_LLM_MODEL,
+            api_key=api_key,
+            max_tokens=settings.KNOWLEDGE_MAX_OUTPUT_TOKENS,
+        )
+    elif provider_name == "ollama":
+        from app.ai.providers.ollama_provider import OllamaProvider
+
+        _knowledge_provider_instance = OllamaProvider()
+    else:
+        raise ValueError(f"Unknown Knowledge LLM provider: {provider_name}")
+
+    logger.info(
+        "Knowledge LLM initialized: %s / %s",
+        provider_name,
+        getattr(_knowledge_provider_instance, "model", settings.KNOWLEDGE_LLM_MODEL),
+    )
+    return _knowledge_provider_instance
+
+
 def reset_provider():
-    global _provider_instance
+    global _provider_instance, _knowledge_provider_instance
     _provider_instance = None
+    _knowledge_provider_instance = None

@@ -19,11 +19,18 @@ def get_overview() -> Dict[str, Any]:
     plans = plans_repo.list_plans()
     proposals = replan_repo.list_proposals()
 
-    total_accepted = sum(i.get("total_accepted_quantity", 0) for i in inventory)
-    available = sum(i.get("available_quantity", 0) for i in inventory)
-    reserved = sum(i.get("reserved_quantity", 0) for i in inventory)
-    dispatched = sum(i.get("dispatched_quantity", 0) for i in inventory)
-    delivered = sum(i.get("delivered_quantity", 0) for i in inventory)
+    def _qty(v: Any) -> int:
+        try:
+            n = int(v or 0)
+        except (TypeError, ValueError):
+            return 0
+        return max(0, n)
+
+    total_accepted = sum(_qty(i.get("total_accepted_quantity")) for i in inventory)
+    available = sum(_qty(i.get("available_quantity")) for i in inventory)
+    reserved = sum(_qty(i.get("reserved_quantity")) for i in inventory)
+    dispatched = sum(_qty(i.get("dispatched_quantity")) for i in inventory)
+    delivered = sum(_qty(i.get("delivered_quantity")) for i in inventory)
 
     kit_feasibility = calculate_feasibility()
     kits_possible = kit_feasibility.get("total_kits_possible", 0)

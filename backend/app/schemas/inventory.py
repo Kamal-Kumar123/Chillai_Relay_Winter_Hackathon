@@ -15,7 +15,7 @@ class InventoryCreate(BaseModel):
     size: ItemSize = ItemSize.ONE_SIZE
     beneficiary_group: BeneficiaryGroup = BeneficiaryGroup.ANY
     condition: ItemCondition = ItemCondition.NEW
-    total_accepted_quantity: int = Field(ge=1)
+    total_accepted_quantity: int = Field(ge=1, le=100_000)
     centre_name: str = Field(default="", max_length=200)
     location_name: str = Field(default="", max_length=200)
     donor_name: str = Field(default="", max_length=200)
@@ -32,7 +32,7 @@ class InventoryUpdate(BaseModel):
     size: Optional[ItemSize] = None
     beneficiary_group: Optional[BeneficiaryGroup] = None
     condition: Optional[ItemCondition] = None
-    total_accepted_quantity: Optional[int] = Field(None, ge=0)
+    total_accepted_quantity: Optional[int] = Field(None, ge=0, le=100_000)
     donor_name: Optional[str] = Field(None, max_length=200)
     centre_name: Optional[str] = Field(None, max_length=200)
     location_name: Optional[str] = Field(None, max_length=200)

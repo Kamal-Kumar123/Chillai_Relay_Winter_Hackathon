@@ -32,6 +32,17 @@ def ingest_document(filepath: str) -> Dict[str, Any]:
             return {"status": "error", "message": "PyPDF not installed"}
         except Exception as e:
             return {"status": "error", "message": f"PDF read error: {e}"}
+    elif ext == ".docx":
+        try:
+            from docx import Document
+
+            doc = Document(str(path))
+            text = "\n".join(p.text for p in doc.paragraphs if p.text)
+            pages = [{"page": 1, "text": text}]
+        except ImportError:
+            return {"status": "error", "message": "python-docx not installed"}
+        except Exception as e:
+            return {"status": "error", "message": f"DOCX read error: {e}"}
     elif ext in (".txt", ".md"):
         text = path.read_text(encoding="utf-8", errors="replace")
         pages = [{"page": 1, "text": text}]
@@ -80,8 +91,33 @@ def ingest_directory(directory: str) -> List[Dict[str, Any]]:
 
     results = []
     for file in dir_path.iterdir():
-        if file.suffix.lower() in (".pdf", ".txt", ".md"):
+        if file.suffix.lower() in (".pdf", ".txt", ".md", ".docx"):
             result = ingest_document(str(file))
             results.append(result)
 
     return results
+
+
+def delete_document(filename: str) -> Dict[str, Any]:
+    """Remove uploaded file + chunk index for a knowledge document."""
+    safe = Path(filename).name
+    knowledge_dir = Path(settings.LOCAL_STORAGE_PATH) / "knowledge"
+    storage_path = Path(settings.LOCAL_STORAGE_PATH) / "rag_index"
+    stem = Path(safe).stem
+
+    removed = []
+    file_path = knowledge_dir / safe
+    if file_path.is_file():
+        file_path.unlink()
+        removed.append(str(file_path))
+
+    chunks_file = storage_path / f"{stem}_chunks.json"
+    if chunks_file.is_file():
+        chunks_file.unlink()
+        removed.append(str(chunks_file))
+
+    if not removed:
+        return {"status": "error", "message": f"Document not found: {safe}"}
+
+    logger.info(f"Deleted knowledge document {safe}: {removed}")
+    return {"status": "success", "filename": safe, "removed": removed}
